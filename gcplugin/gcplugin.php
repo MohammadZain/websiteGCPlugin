@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.16
+ * Version: 1.0.17
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.16' );
+define( 'GCPLUGIN_VERSION', '1.0.17' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -903,6 +903,13 @@ final class GCPlugin_GitHub_Updater {
 							<td><input class="regular-text" id="gcplugin-page-title" name="page_title" type="text" required></td>
 						</tr>
 						<tr>
+							<th scope="row"><label for="gcplugin-page-slug"><?php esc_html_e( 'URL slug', 'gcplugin' ); ?></label></th>
+							<td>
+								<input class="regular-text" id="gcplugin-page-slug" name="page_slug" type="text" placeholder="ourstory" autocapitalize="none" spellcheck="false">
+								<p class="description"><?php esc_html_e( 'The final part of the page URL. Leave blank to generate it from the page title.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
 							<th scope="row"><label for="gcplugin-page-description"><?php esc_html_e( 'Description', 'gcplugin' ); ?></label></th>
 							<td><textarea class="large-text" id="gcplugin-page-description" name="page_description" rows="6"></textarea></td>
 						</tr>
@@ -974,6 +981,13 @@ final class GCPlugin_GitHub_Updater {
 			exit;
 		}
 
+		$slug = isset( $_POST['page_slug'] ) && is_string( $_POST['page_slug'] )
+			? sanitize_title( wp_unslash( $_POST['page_slug'] ) )
+			: '';
+		if ( '' === $slug ) {
+			$slug = sanitize_title( $title );
+		}
+
 		$description = isset( $_POST['page_description'] ) && is_string( $_POST['page_description'] )
 			? sanitize_textarea_field( wp_unslash( $_POST['page_description'] ) )
 			: '';
@@ -1012,6 +1026,7 @@ final class GCPlugin_GitHub_Updater {
 				'post_type'    => 'page',
 				'post_status'  => $status,
 				'post_title'   => $title,
+				'post_name'    => $slug,
 				'post_content' => $content,
 				'meta_input'   => array(
 					'_gcplugin_managed_page' => '1',
