@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.13
+ * Version: 1.0.14
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.13' );
+define( 'GCPLUGIN_VERSION', '1.0.14' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -266,7 +266,11 @@ final class GCPlugin_GitHub_Updater {
 			return;
 		}
 
-		if ( 'gcplugin_page_gcplugin-top-bar-buttons' !== $hook_suffix ) {
+		$current_page = isset( $_GET['page'] ) && is_string( $_GET['page'] )
+			? sanitize_key( wp_unslash( $_GET['page'] ) )
+			: '';
+
+		if ( 'gcplugin-top-bar-buttons' !== $current_page ) {
 			return;
 		}
 

@@ -9,7 +9,10 @@
 		return;
 	}
 
-	var nextIndex = parseInt(list.getAttribute('data-next-index'), 10) || 0;
+	var nextIndex = parseInt(list.getAttribute('data-next-index'), 10);
+	if (isNaN(nextIndex)) {
+		nextIndex = 0;
+	}
 
 	addButton.addEventListener('click', function (event) {
 		event.preventDefault();
@@ -25,12 +28,17 @@
 	});
 
 	list.addEventListener('click', function (event) {
-		if (!event.target.classList.contains('gcplugin-remove-top-bar-button')) {
+		var target = event.target;
+		while (target && target !== list && !target.classList.contains('gcplugin-remove-top-bar-button')) {
+			target = target.parentNode;
+		}
+
+		if (!target || target === list) {
 			return;
 		}
 
 		event.preventDefault();
-		var row = event.target.parentNode;
+		var row = target.parentNode;
 
 		if (row && row.classList.contains('gcplugin-top-bar-button-row')) {
 			row.parentNode.removeChild(row);
