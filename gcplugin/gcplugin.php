@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.15
+ * Version: 1.0.16
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.15' );
+define( 'GCPLUGIN_VERSION', '1.0.16' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -39,7 +39,9 @@ final class GCPlugin_GitHub_Updater {
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_item' ), 100 );
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
 		add_action( 'admin_post_gcplugin_check_updates', array( $this, 'check_for_updates' ) );
+		add_action( 'admin_post_gcplugin_create_page', array( $this, 'create_page' ) );
 		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
+		add_action( 'admin_notices', array( $this, 'show_page_notice' ) );
 		add_action( 'init', array( $this, 'register_shortcodes' ) );
 	}
 
@@ -83,6 +85,14 @@ final class GCPlugin_GitHub_Updater {
 			'manage_options',
 			'gcplugin-games',
 			array( $this, 'render_games_page' )
+		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'Pages', 'gcplugin' ),
+			__( 'Pages', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-pages',
+			array( $this, 'render_pages_page' )
 		);
 
 		global $submenu;
@@ -337,6 +347,27 @@ final class GCPlugin_GitHub_Updater {
 			return;
 		}
 
+		if ( 'gcplugin-pages' === $current_page ) {
+			wp_enqueue_media();
+			wp_enqueue_script(
+				'gcplugin-pages',
+				plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/pages.js',
+				array(),
+				GCPLUGIN_VERSION,
+				true
+			);
+			wp_localize_script(
+				'gcplugin-pages',
+				'gcpluginPageMedia',
+				array(
+					'title'  => __( 'Choose page photos', 'gcplugin' ),
+					'button' => __( 'Add selected photos', 'gcplugin' ),
+					'remove' => __( 'Remove', 'gcplugin' ),
+				)
+			);
+			return;
+		}
+
 		if ( 'gcplugin-top-bar-buttons' !== $current_page ) {
 			return;
 		}
@@ -521,6 +552,9 @@ final class GCPlugin_GitHub_Updater {
 				</a>
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-games' ) ); ?>">
 					<?php esc_html_e( 'Manage games', 'gcplugin' ); ?>
+				</a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-pages' ) ); ?>">
+					<?php esc_html_e( 'Manage pages', 'gcplugin' ); ?>
 				</a>
 					</p>
 				</section>
@@ -835,6 +869,206 @@ final class GCPlugin_GitHub_Updater {
 				<p><button class="button" id="gcplugin-add-game" type="button"><?php esc_html_e( 'Add game', 'gcplugin' ); ?></button></p>
 				<?php submit_button( __( 'Save games', 'gcplugin' ) ); ?>
 			</form>
+		</div>
+		<?php
+	}
+
+	public function render_pages_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$managed_pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page' => 20,
+				'meta_key'       => '_gcplugin_managed_page',
+				'meta_value'     => '1',
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Pages', 'gcplugin' ); ?></h1>
+			<p><?php esc_html_e( 'Create a page that uses your website theme’s normal header, footer, and page design. Add a title, description, and optional photos.', 'gcplugin' ); ?></p>
+			<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+				<input name="action" type="hidden" value="gcplugin_create_page">
+				<?php wp_nonce_field( 'gcplugin_create_page' ); ?>
+				<table class="form-table" role="presentation">
+					<tbody>
+						<tr>
+							<th scope="row"><label for="gcplugin-page-title"><?php esc_html_e( 'Page title', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-page-title" name="page_title" type="text" required></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-page-description"><?php esc_html_e( 'Description', 'gcplugin' ); ?></label></th>
+							<td><textarea class="large-text" id="gcplugin-page-description" name="page_description" rows="6"></textarea></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Photos (optional)', 'gcplugin' ); ?></th>
+							<td>
+								<div id="gcplugin-page-photo-list"></div>
+								<button class="button" id="gcplugin-page-select-photos" type="button"><?php esc_html_e( 'Choose photos', 'gcplugin' ); ?></button>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-page-status"><?php esc_html_e( 'Page status', 'gcplugin' ); ?></label></th>
+							<td>
+								<select id="gcplugin-page-status" name="page_status">
+									<option value="draft"><?php esc_html_e( 'Draft — publish later', 'gcplugin' ); ?></option>
+									<option value="publish"><?php esc_html_e( 'Publish now', 'gcplugin' ); ?></option>
+								</select>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+				<?php submit_button( __( 'Create page', 'gcplugin' ) ); ?>
+			</form>
+
+			<?php if ( $managed_pages ) : ?>
+				<hr>
+				<h2><?php esc_html_e( 'Pages created with GC-Plugin', 'gcplugin' ); ?></h2>
+				<table class="widefat striped">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Title', 'gcplugin' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Status', 'gcplugin' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Actions', 'gcplugin' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $managed_pages as $managed_page ) : ?>
+							<tr>
+								<td><?php echo esc_html( get_the_title( $managed_page ) ); ?></td>
+								<td><?php echo esc_html( get_post_status_object( $managed_page->post_status )->label ); ?></td>
+								<td><a href="<?php echo esc_url( get_edit_post_link( $managed_page->ID ) ); ?>"><?php esc_html_e( 'Edit', 'gcplugin' ); ?></a>
+									<?php if ( 'publish' === $managed_page->post_status ) : ?>
+										| <a href="<?php echo esc_url( get_permalink( $managed_page->ID ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'gcplugin' ); ?></a>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	public function create_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to create pages.', 'gcplugin' ) );
+		}
+
+		check_admin_referer( 'gcplugin_create_page' );
+
+		$title = isset( $_POST['page_title'] ) && is_string( $_POST['page_title'] )
+			? sanitize_text_field( wp_unslash( $_POST['page_title'] ) )
+			: '';
+
+		if ( '' === $title ) {
+			$this->set_page_notice( __( 'Enter a title for the new page.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( admin_url( 'admin.php?page=gcplugin-pages' ) );
+			exit;
+		}
+
+		$description = isset( $_POST['page_description'] ) && is_string( $_POST['page_description'] )
+			? sanitize_textarea_field( wp_unslash( $_POST['page_description'] ) )
+			: '';
+		$status      = isset( $_POST['page_status'] ) && is_string( $_POST['page_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['page_status'] ) )
+			? 'publish'
+			: 'draft';
+		$content     = '' !== $description ? wpautop( esc_html( $description ) ) : '';
+		$photo_ids = array();
+		if ( isset( $_POST['gcplugin_page_photos'] ) && is_array( $_POST['gcplugin_page_photos'] ) ) {
+			foreach ( wp_unslash( $_POST['gcplugin_page_photos'] ) as $photo_id ) {
+				if ( is_scalar( $photo_id ) ) {
+					$photo_ids[] = absint( $photo_id );
+				}
+			}
+			$photo_ids = array_unique( $photo_ids );
+		}
+		$photo_html  = '';
+
+		foreach ( $photo_ids as $photo_id ) {
+			if ( ! $photo_id || ! wp_attachment_is_image( $photo_id ) ) {
+				continue;
+			}
+
+			$image = wp_get_attachment_image( $photo_id, 'large', false, array( 'loading' => 'lazy' ) );
+			if ( $image ) {
+				$photo_html .= '<figure>' . $image . '</figure>';
+			}
+		}
+
+		if ( '' !== $photo_html ) {
+			$content .= '<div class="gcplugin-page-photos">' . $photo_html . '</div>';
+		}
+
+		$page_id = wp_insert_post(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => $status,
+				'post_title'   => $title,
+				'post_content' => $content,
+				'meta_input'   => array(
+					'_gcplugin_managed_page' => '1',
+				),
+			),
+			true
+		);
+
+		if ( is_wp_error( $page_id ) ) {
+			$this->set_page_notice( $page_id->get_error_message(), 'error' );
+		} else {
+			$message = 'publish' === $status
+				? __( 'Page created and published.', 'gcplugin' )
+				: __( 'Page saved as a draft.', 'gcplugin' );
+			$this->set_page_notice( $message, 'success', $page_id );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=gcplugin-pages' ) );
+		exit;
+	}
+
+	private function set_page_notice( $message, $type, $page_id = 0 ) {
+		set_transient(
+			'gcplugin_page_notice_' . get_current_user_id(),
+			array(
+				'message' => $message,
+				'type'    => $type,
+				'page_id' => absint( $page_id ),
+			),
+			MINUTE_IN_SECONDS
+		);
+	}
+
+	public function show_page_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$notice_key = 'gcplugin_page_notice_' . get_current_user_id();
+		$notice     = get_transient( $notice_key );
+		if ( ! is_array( $notice ) ) {
+			return;
+		}
+
+		delete_transient( $notice_key );
+		$type = isset( $notice['type'] ) && 'error' === $notice['type'] ? 'error' : 'success';
+		?>
+		<div class="notice notice-<?php echo esc_attr( $type ); ?> is-dismissible">
+			<p>
+				<?php echo esc_html( isset( $notice['message'] ) ? $notice['message'] : '' ); ?>
+				<?php if ( ! empty( $notice['page_id'] ) ) : ?>
+					<a href="<?php echo esc_url( get_edit_post_link( absint( $notice['page_id'] ) ) ); ?>"><?php esc_html_e( 'Edit page', 'gcplugin' ); ?></a>
+					<?php if ( 'publish' === get_post_status( absint( $notice['page_id'] ) ) ) : ?>
+						| <a href="<?php echo esc_url( get_permalink( absint( $notice['page_id'] ) ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View page', 'gcplugin' ); ?></a>
+					<?php endif; ?>
+				<?php endif; ?>
+			</p>
 		</div>
 		<?php
 	}
