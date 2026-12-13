@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.22
+ * Version: 1.0.23
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.22' );
+define( 'GCPLUGIN_VERSION', '1.0.23' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -52,6 +52,7 @@ final class GCPlugin_GitHub_Updater {
 		add_action( 'init', array( $this, 'register_news_post_type' ), 5 );
 		add_action( 'init', array( $this, 'register_shortcodes' ) );
 		add_action( 'pre_get_posts', array( $this, 'set_news_archive_page_size' ) );
+		add_filter( 'the_content', array( $this, 'insert_news_content_images' ), 20 );
 	}
 
 	public function add_admin_page() {
@@ -403,9 +404,12 @@ final class GCPlugin_GitHub_Updater {
 				'gcplugin-news',
 				'gcpluginNewsMedia',
 				array(
-					'title'  => __( 'Choose news cover image', 'gcplugin' ),
-					'button' => __( 'Use this image', 'gcplugin' ),
-					'remove' => __( 'Remove image', 'gcplugin' ),
+					'title'               => __( 'Choose news cover image', 'gcplugin' ),
+					'button'              => __( 'Use this image', 'gcplugin' ),
+					'remove'              => __( 'Remove image', 'gcplugin' ),
+					'contentTitle'        => __( 'Choose article images', 'gcplugin' ),
+					'contentButton'       => __( 'Add images', 'gcplugin' ),
+					'removeContentImage'  => __( 'Remove', 'gcplugin' ),
 				)
 			);
 			return;
@@ -1010,6 +1014,10 @@ final class GCPlugin_GitHub_Updater {
 			}
 		}
 		$editing_image_id = $editing_news ? absint( get_post_thumbnail_id( $editing_news->ID ) ) : 0;
+		$editing_content_image_ids = $editing_news ? get_post_meta( $editing_news->ID, '_gcplugin_news_content_images', true ) : array();
+		if ( ! is_array( $editing_content_image_ids ) ) {
+			$editing_content_image_ids = array();
+		}
 
 		$news_items = get_posts(
 			array(
@@ -1072,6 +1080,25 @@ final class GCPlugin_GitHub_Updater {
 								<button class="button" id="gcplugin-news-select-image" type="button"><?php esc_html_e( 'Choose cover image', 'gcplugin' ); ?></button>
 								<button class="button" id="gcplugin-news-remove-image" type="button" <?php disabled( ! $editing_image_id ); ?>><?php esc_html_e( 'Remove image', 'gcplugin' ); ?></button>
 								<p class="description"><?php esc_html_e( 'The cover image appears on the News list and at the top of the article.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Images within article (optional)', 'gcplugin' ); ?></th>
+							<td>
+								<div id="gcplugin-news-content-image-list" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+									<?php foreach ( $editing_content_image_ids as $content_image_id ) : ?>
+										<?php if ( ! wp_attachment_is_image( absint( $content_image_id ) ) ) : ?>
+											<?php continue; ?>
+										<?php endif; ?>
+										<div class="gcplugin-news-content-image" data-photo-id="<?php echo esc_attr( absint( $content_image_id ) ); ?>" style="position:relative;">
+											<?php echo wp_get_attachment_image( absint( $content_image_id ), 'thumbnail', false, array( 'style' => 'display:block;width:100px;height:100px;object-fit:cover;border:1px solid #dcdcde;' ) ); ?>
+											<input name="news_content_images[]" type="hidden" value="<?php echo esc_attr( absint( $content_image_id ) ); ?>">
+											<button class="button gcplugin-news-remove-content-image" type="button" aria-label="<?php esc_attr_e( 'Remove article image', 'gcplugin' ); ?>" style="position:absolute;right:4px;top:4px;"><?php esc_html_e( 'Remove', 'gcplugin' ); ?></button>
+										</div>
+									<?php endforeach; ?>
+								</div>
+								<button class="button" id="gcplugin-news-add-content-images" type="button"><?php esc_html_e( 'Add article images', 'gcplugin' ); ?></button>
+								<p class="description"><?php esc_html_e( 'Selected images are automatically spaced between article paragraphs and resized to fit the article.', 'gcplugin' ); ?></p>
 							</td>
 						</tr>
 						<tr>
@@ -1186,6 +1213,31 @@ final class GCPlugin_GitHub_Updater {
 			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
 			exit;
 		}
+		$content_image_ids = array();
+		if ( isset( $_POST['news_content_images'] ) ) {
+			$submitted_content_images = wp_unslash( $_POST['news_content_images'] );
+			if ( ! is_array( $submitted_content_images ) ) {
+				$this->set_news_notice( __( 'Choose valid article images.', 'gcplugin' ), 'error' );
+				wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+				exit;
+			}
+			foreach ( $submitted_content_images as $submitted_content_image_id ) {
+				if ( ! is_scalar( $submitted_content_image_id ) ) {
+					$this->set_news_notice( __( 'Choose valid article images.', 'gcplugin' ), 'error' );
+					wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+					exit;
+				}
+				$submitted_content_image_id = absint( $submitted_content_image_id );
+				if ( ! $submitted_content_image_id || ! wp_attachment_is_image( $submitted_content_image_id ) ) {
+					$this->set_news_notice( __( 'Choose valid article images.', 'gcplugin' ), 'error' );
+					wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+					exit;
+				}
+				if ( ! in_array( $submitted_content_image_id, $content_image_ids, true ) ) {
+					$content_image_ids[] = $submitted_content_image_id;
+				}
+			}
+		}
 
 		$post_data = array(
 			'post_type'    => 'gcplugin_news',
@@ -1209,6 +1261,20 @@ final class GCPlugin_GitHub_Updater {
 			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
 			exit;
 		}
+		if ( $content_image_ids ) {
+			update_post_meta( $result, '_gcplugin_news_content_images', $content_image_ids );
+		} else {
+			delete_post_meta( $result, '_gcplugin_news_content_images' );
+		}
+		$saved_content_image_ids = get_post_meta( $result, '_gcplugin_news_content_images', true );
+		$saved_content_image_ids = is_array( $saved_content_image_ids )
+			? array_values( array_map( 'absint', $saved_content_image_ids ) )
+			: array();
+		if ( $content_image_ids !== $saved_content_image_ids ) {
+			$this->set_news_notice( __( 'News was saved, but its article images could not be updated.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url( $result ) );
+			exit;
+		}
 		if ( $image_id !== absint( get_post_thumbnail_id( $result ) ) ) {
 			$thumbnail_updated = $image_id
 				? set_post_thumbnail( $result, $image_id )
@@ -1223,6 +1289,69 @@ final class GCPlugin_GitHub_Updater {
 		$this->set_news_notice( $news_id ? __( 'News updated.', 'gcplugin' ) : __( 'News published.', 'gcplugin' ), 'success' );
 		wp_safe_redirect( $this->get_news_admin_url() );
 		exit;
+	}
+
+	public function insert_news_content_images( $content ) {
+		if ( is_admin() || ! is_singular( 'gcplugin_news' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+
+		$news_id = get_the_ID();
+		$image_ids = get_post_meta( $news_id, '_gcplugin_news_content_images', true );
+		if ( ! is_array( $image_ids ) || ! $image_ids ) {
+			return $content;
+		}
+
+		$featured_image_id = absint( get_post_thumbnail_id( $news_id ) );
+		$images = array();
+		foreach ( $image_ids as $image_id ) {
+			$image_id = absint( $image_id );
+			if ( ! $image_id || $image_id === $featured_image_id || ! wp_attachment_is_image( $image_id ) ) {
+				continue;
+			}
+			$image = wp_get_attachment_image(
+				$image_id,
+				'large',
+				false,
+				array(
+					'class'    => 'gcplugin-news-inline-image__img',
+					'loading'  => 'lazy',
+					'decoding' => 'async',
+				)
+			);
+			if ( $image ) {
+				$images[] = '<figure class="gcplugin-news-inline-image">' . $image . '</figure>';
+			}
+		}
+
+		if ( ! $images ) {
+			return $content;
+		}
+
+		$paragraph_count = preg_match_all( '~</p\s*>~i', $content );
+		if ( ! $paragraph_count ) {
+			return $content . implode( '', $images );
+		}
+
+		$insertions = array();
+		$image_count = count( $images );
+		foreach ( $images as $index => $image ) {
+			$paragraph_index = (int) ceil( ( $index + 1 ) * $paragraph_count / ( $image_count + 1 ) );
+			if ( ! isset( $insertions[ $paragraph_index ] ) ) {
+				$insertions[ $paragraph_index ] = '';
+			}
+			$insertions[ $paragraph_index ] .= $image;
+		}
+
+		$current_paragraph = 0;
+		return preg_replace_callback(
+			'~</p\s*>~i',
+			function ( $matches ) use ( &$current_paragraph, $insertions ) {
+				++$current_paragraph;
+				return $matches[0] . ( isset( $insertions[ $current_paragraph ] ) ? $insertions[ $current_paragraph ] : '' );
+			},
+			$content
+		);
 	}
 
 	public function delete_news() {
