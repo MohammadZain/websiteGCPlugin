@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.1' );
+define( 'GCPLUGIN_VERSION', '1.0.2' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -33,6 +33,8 @@ final class GCPlugin_GitHub_Updater {
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_item' ), 100 );
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
+		add_action( 'admin_post_gcplugin_check_updates', array( $this, 'check_for_updates' ) );
+		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
 	}
 
 	public function add_admin_page() {
@@ -76,8 +78,11 @@ final class GCPlugin_GitHub_Updater {
 		?>
 		<p><?php esc_html_e( 'Manage GCPlugin and view its GitHub release source.', 'gcplugin' ); ?></p>
 		<p>
-			<a class="button button-primary" href="<?php echo esc_url( admin_url( 'index.php?page=gcplugin' ) ); ?>">
+			<a class="button" href="<?php echo esc_url( admin_url( 'index.php?page=gcplugin' ) ); ?>">
 				<?php esc_html_e( 'Open GC-Plugin', 'gcplugin' ); ?>
+			</a>
+			<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
+				<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
 			</a>
 		</p>
 		<?php
@@ -106,9 +111,70 @@ final class GCPlugin_GitHub_Updater {
 				<a class="button" href="<?php echo esc_url( $repository_url ); ?>" target="_blank" rel="noopener noreferrer">
 					<?php esc_html_e( 'View GCPlugin on GitHub', 'gcplugin' ); ?>
 				</a>
+				<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
+					<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
+				</a>
 			</p>
 		</div>
 		<?php
+	}
+
+	public function check_for_updates() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to check for plugin updates.', 'gcplugin' ) );
+		}
+
+		check_admin_referer( 'gcplugin_check_updates' );
+		delete_transient( self::CACHE_KEY );
+		wp_clean_update_cache();
+		wp_update_plugins();
+
+		$release = $this->get_latest_release();
+		$notice  = is_wp_error( $release )
+			? 'error'
+			: ( version_compare( $release['version'], GCPLUGIN_VERSION, '>' ) ? 'available' : 'current' );
+
+		set_transient( 'gcplugin_update_notice_' . get_current_user_id(), $notice, MINUTE_IN_SECONDS );
+		wp_safe_redirect( admin_url( 'index.php?page=gcplugin' ) );
+		exit;
+	}
+
+	public function show_update_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$notice_key = 'gcplugin_update_notice_' . get_current_user_id();
+		$notice     = get_transient( $notice_key );
+
+		if ( false === $notice ) {
+			return;
+		}
+
+		delete_transient( $notice_key );
+
+		if ( 'error' === $notice ) {
+			$class   = 'notice-error';
+			$message = __( 'GCPlugin could not check GitHub for updates. Please try again later.', 'gcplugin' );
+		} elseif ( 'available' === $notice ) {
+			$class   = 'notice-success';
+			$message = __( 'A GCPlugin update is available. Install it from the Plugins or Updates page.', 'gcplugin' );
+		} else {
+			$class   = 'notice-success';
+			$message = __( 'GCPlugin is up to date.', 'gcplugin' );
+		}
+		?>
+		<div class="notice <?php echo esc_attr( $class ); ?> is-dismissible">
+			<p><?php echo esc_html( $message ); ?></p>
+		</div>
+		<?php
+	}
+
+	private function get_check_updates_url() {
+		return wp_nonce_url(
+			admin_url( 'admin-post.php?action=gcplugin_check_updates' ),
+			'gcplugin_check_updates'
+		);
 	}
 
 	public function add_update( $transient ) {
