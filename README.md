@@ -20,5 +20,6 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
    ```
 
 4. The GitHub Actions workflow verifies the tag, creates a GitHub Release, and attaches `gcplugin.zip`. WordPress detects the release during its normal update checks.
+5. After each future release, the workflow keeps the 15 newest published releases and removes older release entries. It does not delete their Git tags, and it does not prune existing releases until a future release is published.
 
 Tags must use `vMAJOR.MINOR.PATCH` (for example, `v1.2.3`). Releases must be stable (not marked as prereleases), and the attached ZIP must be named exactly `gcplugin.zip`.

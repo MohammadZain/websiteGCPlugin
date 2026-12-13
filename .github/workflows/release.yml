@@ -37,3 +37,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" gcplugin.zip --generate-notes --verify-tag
+
+      - name: Retain the 15 newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          older_tags="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt,isDraft --jq 'map(select(.isDraft == false)) | sort_by(.createdAt) | reverse | .[15:] | .[].tagName')"
+          if [[ -z "$older_tags" ]]; then
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [[ -z "$tag" ]] && continue
+            gh release delete "$tag" --yes
+          done <<< "$older_tags"
