@@ -1,0 +1,185 @@
+<?php
+/**
+ * Plugin Name: GCPlugin
+ * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
+ * Version: 1.0.0
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * Author: Game Cure Studio
+ * Update URI: https://github.com/MohammadZain/websiteGCPlugin
+ * Text Domain: gcplugin
+ *
+ * @package GCPlugin
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'GCPLUGIN_VERSION', '1.0.0' );
+define( 'GCPLUGIN_FILE', __FILE__ );
+define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
+
+final class GCPlugin_GitHub_Updater {
+	const CACHE_KEY = 'gcplugin_github_release';
+	const CACHE_TTL = 6 * HOUR_IN_SECONDS;
+
+	private $release_checked = false;
+	private $release = null;
+
+	public function __construct() {
+		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
+		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 10, 3 );
+	}
+
+	public function add_update( $transient ) {
+		$plugin_file = plugin_basename( GCPLUGIN_FILE );
+
+		if ( ! is_object( $transient ) || empty( $transient->checked[ $plugin_file ] ) ) {
+			return $transient;
+		}
+
+		$release = $this->get_latest_release();
+
+		if ( is_wp_error( $release ) || version_compare( $release['version'], GCPLUGIN_VERSION, '<=' ) ) {
+			return $transient;
+		}
+
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
+		}
+
+		$transient->response[ $plugin_file ] = (object) array(
+			'slug'        => 'gcplugin',
+			'plugin'      => $plugin_file,
+			'new_version' => $release['version'],
+			'url'         => 'https://github.com/' . GCPLUGIN_GITHUB_REPOSITORY,
+			'package'     => $release['package'],
+		);
+
+		return $transient;
+	}
+
+	public function plugin_information( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || empty( $args->slug ) || 'gcplugin' !== $args->slug ) {
+			return $result;
+		}
+
+		$release = $this->get_latest_release();
+
+		if ( is_wp_error( $release ) ) {
+			return $release;
+		}
+
+		$description = __( 'GCPlugin updates are delivered from Game Cure Studio GitHub releases.', 'gcplugin' );
+		$changelog   = trim( $release['body'] );
+
+		return (object) array(
+			'name'          => 'GCPlugin',
+			'slug'          => 'gcplugin',
+			'version'       => $release['version'],
+			'author'        => '<a href="https://gamecurestudio.com/">Game Cure Studio</a>',
+			'homepage'      => 'https://gamecurestudio.com/',
+			'requires'      => '6.0',
+			'requires_php'  => '7.4',
+			'download_link' => $release['package'],
+			'sections'      => array(
+				'description' => esc_html( $description ),
+				'changelog'   => '' !== $changelog
+					? wp_kses_post( wpautop( esc_html( $changelog ) ) )
+					: esc_html__( 'See the GitHub release for details.', 'gcplugin' ),
+			),
+		);
+	}
+
+	private function get_latest_release() {
+		if ( $this->release_checked ) {
+			return $this->release;
+		}
+
+		$this->release_checked = true;
+		$cached_release        = get_transient( self::CACHE_KEY );
+
+		if ( is_array( $cached_release ) ) {
+			$this->release = $cached_release;
+			return $this->release;
+		}
+
+		$api_url = 'https://api.github.com/repos/' . GCPLUGIN_GITHUB_REPOSITORY . '/releases/latest';
+		$response = wp_remote_get(
+			$api_url,
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'GCPlugin/' . GCPLUGIN_VERSION . ' (WordPress)',
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			$this->release = new WP_Error(
+				'gcplugin_release_request_failed',
+				__( 'GCPlugin could not check GitHub for updates. Please try again later.', 'gcplugin' )
+			);
+			return $this->release;
+		}
+
+		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			$this->release = new WP_Error(
+				'gcplugin_release_unavailable',
+				__( 'GCPlugin could not retrieve its latest GitHub release.', 'gcplugin' )
+			);
+			return $this->release;
+		}
+
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		if (
+			! is_array( $data )
+			|| empty( $data['tag_name'] )
+			|| ! empty( $data['draft'] )
+			|| ! empty( $data['prerelease'] )
+			|| ! preg_match( '/^v?(\d+\.\d+\.\d+)$/', $data['tag_name'], $version_match )
+			|| empty( $data['assets'] )
+			|| ! is_array( $data['assets'] )
+		) {
+			$this->release = new WP_Error(
+				'gcplugin_release_invalid',
+				__( 'The latest GCPlugin GitHub release is missing a valid stable version tag or ZIP asset.', 'gcplugin' )
+			);
+			return $this->release;
+		}
+
+		$package = '';
+
+		foreach ( $data['assets'] as $asset ) {
+			if ( isset( $asset['name'], $asset['browser_download_url'] ) && 'gcplugin.zip' === $asset['name'] ) {
+				$package = esc_url_raw( $asset['browser_download_url'], array( 'https' ) );
+				break;
+			}
+		}
+
+		$package_host = wp_parse_url( $package, PHP_URL_HOST );
+
+		if ( ! $package || 'https' !== wp_parse_url( $package, PHP_URL_SCHEME ) || 'github.com' !== $package_host ) {
+			$this->release = new WP_Error(
+				'gcplugin_release_asset_missing',
+				__( 'The latest GCPlugin GitHub release does not contain a valid gcplugin.zip asset.', 'gcplugin' )
+			);
+			return $this->release;
+		}
+
+		$this->release = array(
+			'version' => $version_match[1],
+			'package' => $package,
+			'body'    => isset( $data['body'] ) && is_string( $data['body'] ) ? $data['body'] : '',
+		);
+
+		set_transient( self::CACHE_KEY, $this->release, self::CACHE_TTL );
+
+		return $this->release;
+	}
+}
+
+new GCPlugin_GitHub_Updater();

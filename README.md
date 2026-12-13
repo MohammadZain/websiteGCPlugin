@@ -1,0 +1,24 @@
+# GCPlugin
+
+GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub repository `MohammadZain/websiteGCPlugin` for its latest stable GitHub Release and offers a normal plugin update when the release tag is newer than the installed version.
+
+## Install
+
+1. Download a `gcplugin.zip` asset from the repository's GitHub Releases.
+2. In WordPress, go to **Plugins → Add New Plugin → Upload Plugin**, upload the ZIP, and activate GCPlugin.
+3. Future releases appear under **Dashboard → Updates** (or **Plugins**) and can be installed from WordPress.
+
+## Publish an update
+
+1. Update the `Version` header in `gcplugin/gcplugin.php` and the `GCPLUGIN_VERSION` constant to the same `x.y.z` version.
+2. Commit and push the changes to the `main` branch.
+3. Push a matching stable tag, such as `v1.0.1`:
+
+   ```sh
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+
+4. The GitHub Actions workflow verifies the tag, creates a GitHub Release, and attaches `gcplugin.zip`. WordPress detects the release during its normal update checks.
+
+Tags must use `vMAJOR.MINOR.PATCH` (for example, `v1.2.3`). Releases must be stable (not marked as prereleases), and the attached ZIP must be named exactly `gcplugin.zip`.
