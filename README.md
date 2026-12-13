@@ -14,7 +14,7 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
 8. Use **GC-Plugin → Top Bar Buttons** to add or remove header text links, set their destination URLs, and choose each link's text color.
 9. Use **GC-Plugin → Games** to add or remove homepage game cards with square photos, descriptions, Play Store links, Android/iOS/Steam platform icons, and optional privacy policy URLs.
 10. Use **GC-Plugin → Pages** to create and edit theme-styled WordPress pages with a title, optional URL slug, HTML-enabled description, optional photos, and draft/publish status. Existing page content, photos, and slug load into the same plugin form; pages can also be moved to Trash.
-11. Use **GC-Plugin → News** to create, edit, publish, or move news items to Trash. The public `/news/` archive displays 10 published items per page with numbered pagination, short descriptions, and HTML-enabled article content.
+11. Use **GC-Plugin → News** to create, edit, publish, or move news items to Trash. Add a cover image, short description, and HTML-enabled article content. The public `/news/` archive displays 10 published items per page with numbered pagination.
 
 ## Publish an update
 

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.21
+ * Version: 1.0.22
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.21' );
+define( 'GCPLUGIN_VERSION', '1.0.22' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -390,6 +390,27 @@ final class GCPlugin_GitHub_Updater {
 			return;
 		}
 
+		if ( 'gcplugin-news' === $current_page ) {
+			wp_enqueue_media();
+			wp_enqueue_script(
+				'gcplugin-news',
+				plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/news.js',
+				array(),
+				GCPLUGIN_VERSION,
+				true
+			);
+			wp_localize_script(
+				'gcplugin-news',
+				'gcpluginNewsMedia',
+				array(
+					'title'  => __( 'Choose news cover image', 'gcplugin' ),
+					'button' => __( 'Use this image', 'gcplugin' ),
+					'remove' => __( 'Remove image', 'gcplugin' ),
+				)
+			);
+			return;
+		}
+
 		if ( 'gcplugin-pages' === $current_page ) {
 			wp_enqueue_media();
 			wp_enqueue_script(
@@ -469,7 +490,7 @@ final class GCPlugin_GitHub_Updater {
 					'slug'       => 'news',
 					'with_front' => false,
 				),
-				'supports'            => array( 'title', 'editor', 'excerpt' ),
+				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail' ),
 			)
 		);
 	}
@@ -988,6 +1009,7 @@ final class GCPlugin_GitHub_Updater {
 				wp_die( esc_html__( 'This news item could not be found.', 'gcplugin' ) );
 			}
 		}
+		$editing_image_id = $editing_news ? absint( get_post_thumbnail_id( $editing_news->ID ) ) : 0;
 
 		$news_items = get_posts(
 			array(
@@ -1026,6 +1048,31 @@ final class GCPlugin_GitHub_Updater {
 						<tr>
 							<th scope="row"><label for="gcplugin-news-description"><?php esc_html_e( 'Short description', 'gcplugin' ); ?></label></th>
 							<td><textarea class="large-text" id="gcplugin-news-description" name="news_description" rows="3"><?php echo esc_textarea( $editing_news ? $editing_news->post_excerpt : '' ); ?></textarea></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Cover image (optional)', 'gcplugin' ); ?></th>
+							<td>
+								<?php
+								if ( $editing_image_id && wp_attachment_is_image( $editing_image_id ) ) {
+									$news_image = wp_get_attachment_image(
+										$editing_image_id,
+										'medium',
+										false,
+										array(
+											'id'    => 'gcplugin-news-image-preview',
+											'style' => 'display:block;width:240px;height:135px;object-fit:cover;margin-bottom:12px;',
+										)
+									);
+									echo $news_image ? $news_image : '<img id="gcplugin-news-image-preview" alt="" style="display:none;width:240px;height:135px;object-fit:cover;margin-bottom:12px;">';
+								} else {
+									echo '<img id="gcplugin-news-image-preview" alt="" style="display:none;width:240px;height:135px;object-fit:cover;margin-bottom:12px;">';
+								}
+								?>
+								<input id="gcplugin-news-image-id" name="news_image_id" type="hidden" value="<?php echo esc_attr( $editing_image_id ); ?>">
+								<button class="button" id="gcplugin-news-select-image" type="button"><?php esc_html_e( 'Choose cover image', 'gcplugin' ); ?></button>
+								<button class="button" id="gcplugin-news-remove-image" type="button" <?php disabled( ! $editing_image_id ); ?>><?php esc_html_e( 'Remove image', 'gcplugin' ); ?></button>
+								<p class="description"><?php esc_html_e( 'The cover image appears on the News list and at the top of the article.', 'gcplugin' ); ?></p>
+							</td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="gcplugin-news-content"><?php esc_html_e( 'News content (HTML allowed)', 'gcplugin' ); ?></label></th>
@@ -1131,6 +1178,14 @@ final class GCPlugin_GitHub_Updater {
 		$status = isset( $_POST['news_status'] ) && is_string( $_POST['news_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['news_status'] ) )
 			? 'publish'
 			: 'draft';
+		$image_id = isset( $_POST['news_image_id'] ) && is_scalar( $_POST['news_image_id'] )
+			? absint( wp_unslash( $_POST['news_image_id'] ) )
+			: 0;
+		if ( $image_id && ! wp_attachment_is_image( $image_id ) ) {
+			$this->set_news_notice( __( 'Choose a valid cover image.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+			exit;
+		}
 
 		$post_data = array(
 			'post_type'    => 'gcplugin_news',
@@ -1153,6 +1208,16 @@ final class GCPlugin_GitHub_Updater {
 			$this->set_news_notice( __( 'The news item could not be saved.', 'gcplugin' ), 'error' );
 			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
 			exit;
+		}
+		if ( $image_id !== absint( get_post_thumbnail_id( $result ) ) ) {
+			$thumbnail_updated = $image_id
+				? set_post_thumbnail( $result, $image_id )
+				: delete_post_thumbnail( $result );
+			if ( ! $thumbnail_updated ) {
+				$this->set_news_notice( __( 'News was saved, but its cover image could not be updated.', 'gcplugin' ), 'error' );
+				wp_safe_redirect( $this->get_news_admin_url( $result ) );
+				exit;
+			}
 		}
 
 		$this->set_news_notice( $news_id ? __( 'News updated.', 'gcplugin' ) : __( 'News published.', 'gcplugin' ), 'success' );
