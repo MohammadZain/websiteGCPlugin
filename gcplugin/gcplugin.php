@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.20
+ * Version: 1.0.21
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.20' );
+define( 'GCPLUGIN_VERSION', '1.0.21' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -35,6 +35,7 @@ final class GCPlugin_GitHub_Updater {
 		add_filter( 'menu_order', array( $this, 'move_plugin_menu_before_appearance' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_init', array( $this, 'maybe_flush_news_rewrite_rules' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_item' ), 100 );
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
@@ -43,9 +44,14 @@ final class GCPlugin_GitHub_Updater {
 		add_action( 'admin_post_gcplugin_update_page', array( $this, 'update_page' ) );
 		add_action( 'admin_post_gcplugin_update_page_slug', array( $this, 'update_page_slug' ) );
 		add_action( 'admin_post_gcplugin_delete_page', array( $this, 'delete_page' ) );
+		add_action( 'admin_post_gcplugin_save_news', array( $this, 'save_news' ) );
+		add_action( 'admin_post_gcplugin_delete_news', array( $this, 'delete_news' ) );
 		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
 		add_action( 'admin_notices', array( $this, 'show_page_notice' ) );
+		add_action( 'admin_notices', array( $this, 'show_news_notice' ) );
+		add_action( 'init', array( $this, 'register_news_post_type' ), 5 );
 		add_action( 'init', array( $this, 'register_shortcodes' ) );
+		add_action( 'pre_get_posts', array( $this, 'set_news_archive_page_size' ) );
 	}
 
 	public function add_admin_page() {
@@ -88,6 +94,14 @@ final class GCPlugin_GitHub_Updater {
 			'manage_options',
 			'gcplugin-games',
 			array( $this, 'render_games_page' )
+		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'News', 'gcplugin' ),
+			__( 'News', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-news',
+			array( $this, 'render_news_page' )
 		);
 		add_submenu_page(
 			'gcplugin',
@@ -436,6 +450,45 @@ final class GCPlugin_GitHub_Updater {
 
 	public function register_shortcodes() {
 		add_shortcode( 'gcplugin_featured_game', array( $this, 'render_featured_game' ) );
+	}
+
+	public function register_news_post_type() {
+		register_post_type(
+			'gcplugin_news',
+			array(
+				'labels'              => array(
+					'name'          => __( 'Studio News', 'gcplugin' ),
+					'singular_name' => __( 'News Item', 'gcplugin' ),
+				),
+				'public'              => true,
+				'publicly_queryable'  => true,
+				'show_ui'             => false,
+				'show_in_rest'        => false,
+				'has_archive'         => 'news',
+				'rewrite'             => array(
+					'slug'       => 'news',
+					'with_front' => false,
+				),
+				'supports'            => array( 'title', 'editor', 'excerpt' ),
+			)
+		);
+	}
+
+	public function maybe_flush_news_rewrite_rules() {
+		if ( '1' === get_option( 'gcplugin_news_rewrite_rules_version' ) ) {
+			return;
+		}
+
+		flush_rewrite_rules( false );
+		update_option( 'gcplugin_news_rewrite_rules_version', '1' );
+	}
+
+	public function set_news_archive_page_size( $query ) {
+		if ( is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( 'gcplugin_news' ) ) {
+			return;
+		}
+
+		$query->set( 'posts_per_page', 10 );
 	}
 
 	public function render_featured_game() {
@@ -922,6 +975,213 @@ final class GCPlugin_GitHub_Updater {
 		<?php
 	}
 
+	public function render_news_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage news.', 'gcplugin' ) );
+		}
+
+		$editing_news = null;
+		if ( isset( $_GET['edit_news'] ) ) {
+			$news_id     = is_scalar( $_GET['edit_news'] ) ? absint( wp_unslash( $_GET['edit_news'] ) ) : 0;
+			$editing_news = get_post( $news_id );
+			if ( ! $this->is_news_post( $editing_news ) ) {
+				wp_die( esc_html__( 'This news item could not be found.', 'gcplugin' ) );
+			}
+		}
+
+		$news_items = get_posts(
+			array(
+				'post_type'      => 'gcplugin_news',
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+				'posts_per_page' => -1,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+		$news_archive_url = get_post_type_archive_link( 'gcplugin_news' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'News', 'gcplugin' ); ?></h1>
+			<p><?php esc_html_e( 'Publish and manage Game Cure Studio news. The public News page lists 10 published items per page with numbered pagination.', 'gcplugin' ); ?></p>
+			<p><a class="button" href="<?php echo esc_url( $news_archive_url ? $news_archive_url : home_url( '/news/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View News page', 'gcplugin' ); ?></a></p>
+
+			<h2><?php echo $editing_news ? esc_html__( 'Edit news', 'gcplugin' ) : esc_html__( 'Add news', 'gcplugin' ); ?></h2>
+			<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+				<input name="action" type="hidden" value="gcplugin_save_news">
+				<input name="news_id" type="hidden" value="<?php echo esc_attr( $editing_news ? $editing_news->ID : 0 ); ?>">
+				<?php wp_nonce_field( 'gcplugin_save_news_' . ( $editing_news ? $editing_news->ID : 0 ) ); ?>
+				<table class="form-table" role="presentation">
+					<tbody>
+						<tr>
+							<th scope="row"><label for="gcplugin-news-title"><?php esc_html_e( 'Title', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-news-title" name="news_title" type="text" value="<?php echo esc_attr( $editing_news ? get_the_title( $editing_news ) : '' ); ?>" required></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-news-slug"><?php esc_html_e( 'URL slug', 'gcplugin' ); ?></label></th>
+							<td>
+								<input class="regular-text" id="gcplugin-news-slug" name="news_slug" type="text" value="<?php echo esc_attr( $editing_news ? $editing_news->post_name : '' ); ?>" placeholder="studio-update" autocapitalize="none" spellcheck="false">
+								<p class="description"><?php esc_html_e( 'Leave blank to generate the slug from the title.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-news-description"><?php esc_html_e( 'Short description', 'gcplugin' ); ?></label></th>
+							<td><textarea class="large-text" id="gcplugin-news-description" name="news_description" rows="3"><?php echo esc_textarea( $editing_news ? $editing_news->post_excerpt : '' ); ?></textarea></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-news-content"><?php esc_html_e( 'News content (HTML allowed)', 'gcplugin' ); ?></label></th>
+							<td>
+								<textarea class="large-text code" id="gcplugin-news-content" name="news_content" rows="12"><?php echo esc_textarea( $editing_news ? $editing_news->post_content : '' ); ?></textarea>
+								<p class="description"><?php esc_html_e( 'Add plain text or HTML such as headings, links, lists, and images. Unsafe HTML is removed when saved.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-news-status"><?php esc_html_e( 'Status', 'gcplugin' ); ?></label></th>
+							<td>
+								<select id="gcplugin-news-status" name="news_status">
+									<option value="draft" <?php selected( ! $editing_news || 'publish' !== $editing_news->post_status ); ?>><?php esc_html_e( 'Draft', 'gcplugin' ); ?></option>
+									<option value="publish" <?php selected( $editing_news && 'publish' === $editing_news->post_status ); ?>><?php esc_html_e( 'Publish', 'gcplugin' ); ?></option>
+								</select>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+				<?php submit_button( __( 'Save news', 'gcplugin' ) ); ?>
+				<?php if ( $editing_news ) : ?>
+					<a class="button" href="<?php echo esc_url( $this->get_news_admin_url() ); ?>"><?php esc_html_e( 'Cancel', 'gcplugin' ); ?></a>
+				<?php endif; ?>
+			</form>
+
+			<?php if ( $news_items ) : ?>
+				<hr>
+				<h2><?php esc_html_e( 'Published and draft news', 'gcplugin' ); ?></h2>
+				<table class="widefat striped">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Title', 'gcplugin' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Status', 'gcplugin' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Date', 'gcplugin' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Actions', 'gcplugin' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $news_items as $news_item ) : ?>
+							<tr>
+								<td><?php echo esc_html( get_the_title( $news_item ) ); ?></td>
+								<td><?php echo esc_html( get_post_status_object( $news_item->post_status )->label ); ?></td>
+								<td><?php echo esc_html( get_the_date( '', $news_item ) ); ?></td>
+								<td>
+									<a href="<?php echo esc_url( $this->get_news_admin_url( $news_item->ID ) ); ?>"><?php esc_html_e( 'Edit', 'gcplugin' ); ?></a>
+									<?php if ( 'publish' === $news_item->post_status ) : ?>
+										| <a href="<?php echo esc_url( get_permalink( $news_item->ID ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'gcplugin' ); ?></a>
+									<?php endif; ?>
+									<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" style="display:inline-block;margin-left:8px;" onsubmit="return confirm('<?php echo esc_js( __( 'Move this news item to the Trash?', 'gcplugin' ) ); ?>');">
+										<input name="action" type="hidden" value="gcplugin_delete_news">
+										<input name="news_id" type="hidden" value="<?php echo esc_attr( $news_item->ID ); ?>">
+										<?php wp_nonce_field( 'gcplugin_delete_news_' . $news_item->ID ); ?>
+										<button class="button-link-delete" type="submit"><?php esc_html_e( 'Move to Trash', 'gcplugin' ); ?></button>
+									</form>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	public function save_news() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to publish news.', 'gcplugin' ) );
+		}
+
+		$news_id = isset( $_POST['news_id'] ) && is_scalar( $_POST['news_id'] )
+			? absint( wp_unslash( $_POST['news_id'] ) )
+			: 0;
+		check_admin_referer( 'gcplugin_save_news_' . $news_id );
+
+		if ( $news_id && ! $this->is_news_post( get_post( $news_id ) ) ) {
+			$this->set_news_notice( __( 'The selected news item could not be found.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url() );
+			exit;
+		}
+
+		$title = isset( $_POST['news_title'] ) && is_string( $_POST['news_title'] )
+			? sanitize_text_field( wp_unslash( $_POST['news_title'] ) )
+			: '';
+		$slug = isset( $_POST['news_slug'] ) && is_string( $_POST['news_slug'] )
+			? sanitize_title( wp_unslash( $_POST['news_slug'] ) )
+			: '';
+		if ( '' === $slug ) {
+			$slug = sanitize_title( $title );
+		}
+
+		if ( '' === $title || '' === $slug ) {
+			$this->set_news_notice( __( 'Enter a title and a valid URL slug for the news item.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+			exit;
+		}
+
+		$description = isset( $_POST['news_description'] ) && is_string( $_POST['news_description'] )
+			? sanitize_textarea_field( wp_unslash( $_POST['news_description'] ) )
+			: '';
+		$content = isset( $_POST['news_content'] ) && is_string( $_POST['news_content'] )
+			? wp_kses_post( wp_unslash( $_POST['news_content'] ) )
+			: '';
+		$status = isset( $_POST['news_status'] ) && is_string( $_POST['news_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['news_status'] ) )
+			? 'publish'
+			: 'draft';
+
+		$post_data = array(
+			'post_type'    => 'gcplugin_news',
+			'post_status'  => $status,
+			'post_title'   => $title,
+			'post_name'    => $slug,
+			'post_excerpt' => $description,
+			'post_content' => $content,
+		);
+		$result = $news_id
+			? wp_update_post( array_merge( $post_data, array( 'ID' => $news_id ) ), true )
+			: wp_insert_post( $post_data, true );
+
+		if ( is_wp_error( $result ) ) {
+			$this->set_news_notice( $result->get_error_message(), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+			exit;
+		}
+		if ( ! $result ) {
+			$this->set_news_notice( __( 'The news item could not be saved.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_news_admin_url( $news_id ) );
+			exit;
+		}
+
+		$this->set_news_notice( $news_id ? __( 'News updated.', 'gcplugin' ) : __( 'News published.', 'gcplugin' ), 'success' );
+		wp_safe_redirect( $this->get_news_admin_url() );
+		exit;
+	}
+
+	public function delete_news() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to delete news.', 'gcplugin' ) );
+		}
+
+		$news_id = isset( $_POST['news_id'] ) && is_scalar( $_POST['news_id'] )
+			? absint( wp_unslash( $_POST['news_id'] ) )
+			: 0;
+		check_admin_referer( 'gcplugin_delete_news_' . $news_id );
+
+		if ( ! $this->is_news_post( get_post( $news_id ) ) ) {
+			$this->set_news_notice( __( 'The selected news item could not be found.', 'gcplugin' ), 'error' );
+		} elseif ( false === wp_trash_post( $news_id ) ) {
+			$this->set_news_notice( __( 'The news item could not be moved to the Trash.', 'gcplugin' ), 'error' );
+		} else {
+			$this->set_news_notice( __( 'News item moved to the Trash.', 'gcplugin' ), 'success' );
+		}
+
+		wp_safe_redirect( $this->get_news_admin_url() );
+		exit;
+	}
+
 	public function render_pages_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
@@ -1265,6 +1525,46 @@ final class GCPlugin_GitHub_Updater {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=gcplugin-pages' ) );
 		exit;
+	}
+
+	private function get_news_admin_url( $news_id = 0 ) {
+		$url = admin_url( 'admin.php?page=gcplugin-news' );
+		return $news_id ? add_query_arg( 'edit_news', absint( $news_id ), $url ) : $url;
+	}
+
+	private function is_news_post( $post ) {
+		return $post && 'gcplugin_news' === $post->post_type;
+	}
+
+	private function set_news_notice( $message, $type ) {
+		set_transient(
+			'gcplugin_news_notice_' . get_current_user_id(),
+			array(
+				'message' => $message,
+				'type'    => 'error' === $type ? 'error' : 'success',
+			),
+			MINUTE_IN_SECONDS
+		);
+	}
+
+	public function show_news_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$notice_key = 'gcplugin_news_notice_' . get_current_user_id();
+		$notice     = get_transient( $notice_key );
+		if ( ! is_array( $notice ) ) {
+			return;
+		}
+
+		delete_transient( $notice_key );
+		$type = isset( $notice['type'] ) && 'error' === $notice['type'] ? 'error' : 'success';
+		?>
+		<div class="notice notice-<?php echo esc_attr( $type ); ?> is-dismissible">
+			<p><?php echo esc_html( isset( $notice['message'] ) ? $notice['message'] : '' ); ?></p>
+		</div>
+		<?php
 	}
 
 	private function get_pages_admin_url( $edit_page_id = 0 ) {
