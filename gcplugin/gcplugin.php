@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.27
+ * Version: 1.0.30
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.27' );
+define( 'GCPLUGIN_VERSION', '1.0.30' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -260,6 +260,9 @@ final class GCPlugin_GitHub_Updater {
 			if ( $image_id && ! wp_attachment_is_image( $image_id ) ) {
 				$image_id = 0;
 			}
+			$display_order = isset( $game['display_order'] ) && is_scalar( $game['display_order'] )
+				? absint( $game['display_order'] )
+				: count( $games ) + 1;
 
 			$games[] = array(
 				'image_id'      => $image_id,
@@ -268,6 +271,7 @@ final class GCPlugin_GitHub_Updater {
 				'play_url'      => isset( $game['play_url'] ) ? esc_url_raw( $game['play_url'], array( 'https' ) ) : '',
 				'platforms'     => $this->normalize_game_platforms( isset( $game['platforms'] ) ? $game['platforms'] : array() ),
 				'privacy_url'   => isset( $game['privacy_url'] ) ? esc_url_raw( $game['privacy_url'] ) : '',
+				'display_order' => max( 1, $display_order ),
 			);
 		}
 
@@ -309,6 +313,10 @@ final class GCPlugin_GitHub_Updater {
 			'primary_button_text' => __( 'Explore our games', 'gcplugin' ),
 			'primary_button_url'  => '#games',
 			'note'                => __( 'Made for mobile. Ready when you are.', 'gcplugin' ),
+			'games_section_eyebrow'        => __( 'Pick your next mission', 'gcplugin' ),
+			'games_section_heading_line_1' => __( 'Games made to', 'gcplugin' ),
+			'games_section_heading_line_2' => __( 'jump right into.', 'gcplugin' ),
+			'games_section_description'    => __( 'From high-speed pursuits to covert operations, choose your kind of action and take it with you.', 'gcplugin' ),
 			'worldwide_active_players' => 10,
 			'total_installs'      => 60000,
 			'games_on_google_play' => 2,
@@ -324,11 +332,25 @@ final class GCPlugin_GitHub_Updater {
 		$defaults = $this->get_homepage_hero_defaults();
 		$hero     = array();
 
-		foreach ( array( 'eyebrow', 'heading', 'heading_highlight', 'primary_button_text', 'note' ) as $field ) {
+		foreach (
+			array(
+				'eyebrow',
+				'heading',
+				'heading_highlight',
+				'primary_button_text',
+				'note',
+				'games_section_eyebrow',
+				'games_section_heading_line_1',
+				'games_section_heading_line_2',
+			) as $field
+		) {
 			$hero[ $field ] = isset( $input[ $field ] ) ? sanitize_text_field( $input[ $field ] ) : '';
 		}
 
 		$hero['description'] = isset( $input['description'] ) ? sanitize_textarea_field( $input['description'] ) : '';
+		$hero['games_section_description'] = isset( $input['games_section_description'] )
+			? sanitize_textarea_field( $input['games_section_description'] )
+			: $defaults['games_section_description'];
 		$hero['primary_button_url'] = isset( $input['primary_button_url'] )
 			? esc_url_raw( $input['primary_button_url'] )
 			: $defaults['primary_button_url'];
@@ -774,6 +796,25 @@ final class GCPlugin_GitHub_Updater {
 							<td><input class="regular-text" id="gcplugin-hero-note" name="gcplugin_homepage_hero[note]" type="text" value="<?php echo esc_attr( $hero['note'] ); ?>"></td>
 						</tr>
 						<tr>
+							<th colspan="2"><h2><?php esc_html_e( 'Games section text', 'gcplugin' ); ?></h2></th>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-games-section-eyebrow"><?php esc_html_e( 'Small heading', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-games-section-eyebrow" name="gcplugin_homepage_hero[games_section_eyebrow]" type="text" value="<?php echo esc_attr( $hero['games_section_eyebrow'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-games-section-heading-line-1"><?php esc_html_e( 'Main heading, first line', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-games-section-heading-line-1" name="gcplugin_homepage_hero[games_section_heading_line_1]" type="text" value="<?php echo esc_attr( $hero['games_section_heading_line_1'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-games-section-heading-line-2"><?php esc_html_e( 'Main heading, second line', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-games-section-heading-line-2" name="gcplugin_homepage_hero[games_section_heading_line_2]" type="text" value="<?php echo esc_attr( $hero['games_section_heading_line_2'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-games-section-description"><?php esc_html_e( 'Description', 'gcplugin' ); ?></label></th>
+							<td><textarea class="large-text" id="gcplugin-games-section-description" name="gcplugin_homepage_hero[games_section_description]" rows="3"><?php echo esc_textarea( $hero['games_section_description'] ); ?></textarea></td>
+						</tr>
+						<tr>
 							<th scope="row"><label for="gcplugin-hero-worldwide-active-players"><?php esc_html_e( 'Active players worldwide', 'gcplugin' ); ?></label></th>
 							<td>
 								<input id="gcplugin-hero-worldwide-active-players" name="gcplugin_homepage_hero[worldwide_active_players]" type="number" min="10" step="1" value="<?php echo esc_attr( max( 10, absint( $hero['worldwide_active_players'] ) ) ); ?>">
@@ -788,7 +829,7 @@ final class GCPlugin_GitHub_Updater {
 							</td>
 						</tr>
 						<tr>
-							<th scope="row"><label for="gcplugin-hero-games-on-google-play"><?php esc_html_e( 'Games on Google Play', 'gcplugin' ); ?></label></th>
+							<th scope="row"><label for="gcplugin-hero-games-on-google-play"><?php esc_html_e( 'Total Games', 'gcplugin' ); ?></label></th>
 							<td><input id="gcplugin-hero-games-on-google-play" name="gcplugin_homepage_hero[games_on_google_play]" type="number" min="0" step="1" value="<?php echo esc_attr( absint( $hero['games_on_google_play'] ) ); ?>"></td>
 						</tr>
 						<tr>
@@ -920,6 +961,7 @@ final class GCPlugin_GitHub_Updater {
 								'play_url'    => '',
 								'platforms'   => '',
 								'privacy_url' => '',
+								'display_order' => $index + 1,
 							)
 						);
 						$image_id = absint( $game['image_id'] );
@@ -947,6 +989,13 @@ final class GCPlugin_GitHub_Updater {
 									<tr>
 										<th scope="row"><label for="gcplugin-game-title-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Title', 'gcplugin' ); ?></label></th>
 										<td><input class="regular-text" id="gcplugin-game-title-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][title]" type="text" value="<?php echo esc_attr( $game['title'] ); ?>"></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-order-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Display position', 'gcplugin' ); ?></label></th>
+										<td>
+											<input id="gcplugin-game-order-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][display_order]" type="number" min="1" step="1" value="<?php echo esc_attr( max( 1, absint( $game['display_order'] ) ) ); ?>">
+											<p class="description"><?php esc_html_e( 'Lower numbers appear first. Use a unique number for each game; duplicate positions keep their existing order.', 'gcplugin' ); ?></p>
+										</td>
 									</tr>
 									<tr>
 										<th scope="row"><label for="gcplugin-game-description-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Small description', 'gcplugin' ); ?></label></th>
@@ -994,6 +1043,10 @@ final class GCPlugin_GitHub_Updater {
 								<tr>
 									<th scope="row"><label for="gcplugin-game-title-__INDEX__"><?php esc_html_e( 'Title', 'gcplugin' ); ?></label></th>
 									<td><input class="regular-text" id="gcplugin-game-title-__INDEX__" name="gcplugin_games[__INDEX__][title]" type="text" value=""></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-order-__INDEX__"><?php esc_html_e( 'Display position', 'gcplugin' ); ?></label></th>
+									<td><input id="gcplugin-game-order-__INDEX__" name="gcplugin_games[__INDEX__][display_order]" type="number" min="1" step="1" value="__POSITION__"></td>
 								</tr>
 								<tr>
 									<th scope="row"><label for="gcplugin-game-description-__INDEX__"><?php esc_html_e( 'Small description', 'gcplugin' ); ?></label></th>

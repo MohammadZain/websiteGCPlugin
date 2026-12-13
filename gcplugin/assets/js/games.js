@@ -25,7 +25,9 @@
 	addButton.addEventListener('click', function (event) {
 		event.preventDefault();
 
-		var rowMarkup = template.innerHTML.replace(/__INDEX__/g, String(nextIndex));
+		var rowMarkup = template.innerHTML
+			.replace(/__INDEX__/g, String(nextIndex))
+			.replace(/__POSITION__/g, String(nextIndex + 1));
 		var holder = document.createElement('div');
 		holder.innerHTML = rowMarkup;
 

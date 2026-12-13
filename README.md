@@ -10,9 +10,9 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
 4. Open **GC-Plugin → Home** in the WordPress admin sidebar to see the installed version, latest GitHub release, update status, and update checker.
 5. Use **GC-Plugin → Featured Game** to set the homepage game's title and photo, with an optional description and Google Play link. The Game Cure Studio theme displays the saved game in its homepage hero.
 6. To check for a release from the installed plugins list, use **Plugins → GCPlugin → Check for updates**.
-7. Edit the homepage hero's small heading, main and highlighted heading, description, primary button text and destination, note, and all four manually maintained homepage counter values in **GC-Plugin → Homepage Text**.
+7. Edit the homepage hero and Games section copy, primary button text and destination, note, and all four manually maintained homepage counter values in **GC-Plugin → Homepage Text**.
 8. Use **GC-Plugin → Top Bar Buttons** to add or remove header text links, set their destination URLs, and choose each link's text color.
-9. Use **GC-Plugin → Games** to add or remove homepage game cards with square photos, descriptions, Play Store links, Android/iOS/Steam platform icons, and optional privacy policy URLs.
+9. Use **GC-Plugin → Games** to add or remove homepage game cards with square photos, descriptions, Play Store links, Android/iOS/Steam platform icons, optional privacy policy URLs, and a display position that controls card order.
 10. Use **GC-Plugin → Pages** to create and edit theme-styled WordPress pages with a title, optional URL slug, HTML-enabled description, optional photos, and draft/publish status. Existing page content, photos, and slug load into the same plugin form; pages can also be moved to Trash.
 11. Use **GC-Plugin → News** to create, edit, publish, or move news items to Trash. Add a cover image and multiple article images; article images are automatically spaced between paragraphs and resized to fit. Add a short description and HTML-enabled article content. The public `/news/` archive displays 10 published items per page with numbered pagination.
 
