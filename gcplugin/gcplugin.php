@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.9
+ * Version: 1.0.11
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.9' );
+define( 'GCPLUGIN_VERSION', '1.0.11' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -66,6 +66,14 @@ final class GCPlugin_GitHub_Updater {
 			'gcplugin-homepage-text',
 			array( $this, 'render_homepage_hero_page' )
 		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'Top Bar Buttons', 'gcplugin' ),
+			__( 'Top Bar Buttons', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-top-bar-buttons',
+			array( $this, 'render_top_bar_buttons_page' )
+		);
 	}
 
 	public function register_settings() {
@@ -92,6 +100,71 @@ final class GCPlugin_GitHub_Updater {
 				'default'           => $this->get_homepage_hero_defaults(),
 			)
 		);
+		register_setting(
+			'gcplugin_top_bar_settings',
+			'gcplugin_top_bar_buttons',
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_top_bar_buttons' ),
+				'default'           => $this->get_default_top_bar_buttons(),
+			)
+		);
+	}
+
+	private function get_default_top_bar_buttons() {
+		return array(
+			array(
+				'label'      => __( 'Our Games', 'gcplugin' ),
+				'url'        => home_url( '/#games' ),
+				'text_color' => '#c8ced6',
+			),
+			array(
+				'label'      => __( 'The Studio', 'gcplugin' ),
+				'url'        => home_url( '/#studio' ),
+				'text_color' => '#c8ced6',
+			),
+			array(
+				'label'      => __( 'Get in the Game', 'gcplugin' ),
+				'url'        => home_url( '/#contact' ),
+				'text_color' => '#c8ced6',
+			),
+			array(
+				'label'      => __( 'Play our games', 'gcplugin' ),
+				'url'        => 'https://play.google.com/store/apps/dev?id=8291642527152064706&hl=en',
+				'text_color' => '#00e5a0',
+			),
+		);
+	}
+
+	public function sanitize_top_bar_buttons( $input ) {
+		if ( ! is_array( $input ) ) {
+			return array();
+		}
+
+		$buttons = array();
+
+		foreach ( $input as $button ) {
+			if ( ! is_array( $button ) ) {
+				continue;
+			}
+
+			$label = isset( $button['label'] ) ? sanitize_text_field( $button['label'] ) : '';
+			$url   = isset( $button['url'] ) ? esc_url_raw( $button['url'], array( 'http', 'https' ) ) : '';
+
+			if ( '' === $label || '' === $url ) {
+				continue;
+			}
+
+			$color = isset( $button['text_color'] ) ? sanitize_hex_color( $button['text_color'] ) : '';
+
+			$buttons[] = array(
+				'label'      => $label,
+				'url'        => $url,
+				'text_color' => $color ? $color : '#c8ced6',
+			);
+		}
+
+		return $buttons;
 	}
 
 	private function get_homepage_hero_defaults() {
@@ -131,25 +204,36 @@ final class GCPlugin_GitHub_Updater {
 	}
 
 	public function enqueue_admin_assets( $hook_suffix ) {
-		if ( 'gcplugin_page_gcplugin-featured-game' !== $hook_suffix ) {
+		if ( 'gcplugin_page_gcplugin-featured-game' === $hook_suffix ) {
+			wp_enqueue_media();
+			wp_enqueue_script(
+				'gcplugin-admin',
+				plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/admin.js',
+				array(),
+				GCPLUGIN_VERSION,
+				true
+			);
+			wp_localize_script(
+				'gcplugin-admin',
+				'gcpluginMedia',
+				array(
+					'title'  => __( 'Choose featured game photo', 'gcplugin' ),
+					'button' => __( 'Use this photo', 'gcplugin' ),
+				)
+			);
 			return;
 		}
 
-		wp_enqueue_media();
+		if ( 'gcplugin_page_gcplugin-top-bar-buttons' !== $hook_suffix ) {
+			return;
+		}
+
 		wp_enqueue_script(
-			'gcplugin-admin',
-			plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/admin.js',
+			'gcplugin-top-bar-buttons',
+			plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/top-bar-buttons.js',
 			array(),
 			GCPLUGIN_VERSION,
 			true
-		);
-		wp_localize_script(
-			'gcplugin-admin',
-			'gcpluginMedia',
-			array(
-				'title'       => __( 'Choose featured game photo', 'gcplugin' ),
-				'button'      => __( 'Use this photo', 'gcplugin' ),
-			)
 		);
 	}
 
@@ -271,6 +355,9 @@ final class GCPlugin_GitHub_Updater {
 				</a>
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-homepage-text' ) ); ?>">
 					<?php esc_html_e( 'Edit homepage text', 'gcplugin' ); ?>
+				</a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-top-bar-buttons' ) ); ?>">
+					<?php esc_html_e( 'Edit top bar buttons', 'gcplugin' ); ?>
 				</a>
 			</p>
 			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
@@ -396,6 +483,86 @@ final class GCPlugin_GitHub_Updater {
 					</tbody>
 				</table>
 				<?php submit_button( __( 'Save homepage text', 'gcplugin' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public function render_top_bar_buttons_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$saved_buttons = get_option( 'gcplugin_top_bar_buttons', false );
+		$buttons       = is_array( $saved_buttons ) ? $saved_buttons : $this->get_default_top_bar_buttons();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Top Bar Buttons', 'gcplugin' ); ?></h1>
+			<p><?php esc_html_e( 'Add, remove, and style the text links in your site header. Enter a page URL or a homepage section such as #games. The existing theme menu stays in place until you save these settings.', 'gcplugin' ); ?></p>
+			<form action="options.php" method="post">
+				<?php settings_fields( 'gcplugin_top_bar_settings' ); ?>
+				<input name="gcplugin_top_bar_buttons[_gcplugin_empty]" type="hidden" value="">
+				<div id="gcplugin-top-bar-button-list" data-next-index="<?php echo esc_attr( count( $buttons ) ); ?>">
+					<?php foreach ( $buttons as $index => $button ) : ?>
+						<?php
+						if ( ! is_array( $button ) ) {
+							continue;
+						}
+						$button = wp_parse_args(
+							$button,
+							array(
+								'label'      => '',
+								'url'        => '',
+								'text_color' => '#c8ced6',
+							)
+						);
+						$color  = sanitize_hex_color( $button['text_color'] );
+						$color  = $color ? $color : '#c8ced6';
+						?>
+						<div class="gcplugin-top-bar-button-row" style="padding:16px 0;border-bottom:1px solid #dcdcde;">
+							<table class="form-table" role="presentation" style="margin:0;">
+								<tbody>
+									<tr>
+										<th scope="row"><label for="gcplugin-top-bar-label-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Button text', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-top-bar-label-<?php echo esc_attr( $index ); ?>" name="gcplugin_top_bar_buttons[<?php echo esc_attr( $index ); ?>][label]" type="text" value="<?php echo esc_attr( $button['label'] ); ?>"></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-top-bar-url-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Destination URL or section', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-top-bar-url-<?php echo esc_attr( $index ); ?>" name="gcplugin_top_bar_buttons[<?php echo esc_attr( $index ); ?>][url]" type="text" value="<?php echo esc_attr( $button['url'] ); ?>" placeholder="https://example.com or #games"></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-top-bar-color-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Text color', 'gcplugin' ); ?></label></th>
+										<td><input id="gcplugin-top-bar-color-<?php echo esc_attr( $index ); ?>" name="gcplugin_top_bar_buttons[<?php echo esc_attr( $index ); ?>][text_color]" type="color" value="<?php echo esc_attr( $color ); ?>"></td>
+									</tr>
+								</tbody>
+							</table>
+							<button class="button-link-delete gcplugin-remove-top-bar-button" type="button"><?php esc_html_e( 'Remove button', 'gcplugin' ); ?></button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<template id="gcplugin-top-bar-button-template">
+					<div class="gcplugin-top-bar-button-row" style="padding:16px 0;border-bottom:1px solid #dcdcde;">
+						<table class="form-table" role="presentation" style="margin:0;">
+							<tbody>
+								<tr>
+									<th scope="row"><label for="gcplugin-top-bar-label-__INDEX__"><?php esc_html_e( 'Button text', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-top-bar-label-__INDEX__" name="gcplugin_top_bar_buttons[__INDEX__][label]" type="text" value=""></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-top-bar-url-__INDEX__"><?php esc_html_e( 'Destination URL or section', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-top-bar-url-__INDEX__" name="gcplugin_top_bar_buttons[__INDEX__][url]" type="text" value="" placeholder="https://example.com or #games"></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-top-bar-color-__INDEX__"><?php esc_html_e( 'Text color', 'gcplugin' ); ?></label></th>
+									<td><input id="gcplugin-top-bar-color-__INDEX__" name="gcplugin_top_bar_buttons[__INDEX__][text_color]" type="color" value="#c8ced6"></td>
+								</tr>
+							</tbody>
+						</table>
+						<button class="button-link-delete gcplugin-remove-top-bar-button" type="button"><?php esc_html_e( 'Remove button', 'gcplugin' ); ?></button>
+					</div>
+				</template>
+				<p><button class="button" id="gcplugin-add-top-bar-button" type="button"><?php esc_html_e( 'Add button', 'gcplugin' ); ?></button></p>
+				<?php submit_button( __( 'Save top bar buttons', 'gcplugin' ) ); ?>
 			</form>
 		</div>
 		<?php
