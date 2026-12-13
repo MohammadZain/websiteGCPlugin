@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.25
+ * Version: 1.0.27
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.25' );
+define( 'GCPLUGIN_VERSION', '1.0.27' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -310,6 +310,9 @@ final class GCPlugin_GitHub_Updater {
 			'primary_button_url'  => '#games',
 			'note'                => __( 'Made for mobile. Ready when you are.', 'gcplugin' ),
 			'worldwide_active_players' => 10,
+			'total_installs'      => 60000,
+			'games_on_google_play' => 2,
+			'phantom_combat_reviews' => 183,
 		);
 	}
 
@@ -333,6 +336,11 @@ final class GCPlugin_GitHub_Updater {
 			? absint( $input['worldwide_active_players'] )
 			: $defaults['worldwide_active_players'];
 		$hero['worldwide_active_players'] = max( 10, $worldwide_active_players );
+		foreach ( array( 'total_installs', 'games_on_google_play', 'phantom_combat_reviews' ) as $counter_field ) {
+			$hero[ $counter_field ] = isset( $input[ $counter_field ] ) && is_scalar( $input[ $counter_field ] )
+				? absint( $input[ $counter_field ] )
+				: $defaults[ $counter_field ];
+		}
 
 		return $hero;
 	}
@@ -770,6 +778,24 @@ final class GCPlugin_GitHub_Updater {
 							<td>
 								<input id="gcplugin-hero-worldwide-active-players" name="gcplugin_homepage_hero[worldwide_active_players]" type="number" min="10" step="1" value="<?php echo esc_attr( max( 10, absint( $hero['worldwide_active_players'] ) ) ); ?>">
 								<p class="description"><?php esc_html_e( 'Set the number shown on the homepage. This is a manually maintained display value, not live player tracking. The counter animates from 10 to this number.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-total-installs"><?php esc_html_e( 'Total installs', 'gcplugin' ); ?></label></th>
+							<td>
+								<input id="gcplugin-hero-total-installs" name="gcplugin_homepage_hero[total_installs]" type="number" min="0" step="1" value="<?php echo esc_attr( absint( $hero['total_installs'] ) ); ?>">
+								<p class="description"><?php esc_html_e( 'Enter a total number. The homepage adds + because Google Play reports per-game install tiers, not an exact studio-wide total. Current listed tiers are 10K+ for CHASE and 50K+ for Phantom Combat.', 'gcplugin' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-games-on-google-play"><?php esc_html_e( 'Games on Google Play', 'gcplugin' ); ?></label></th>
+							<td><input id="gcplugin-hero-games-on-google-play" name="gcplugin_homepage_hero[games_on_google_play]" type="number" min="0" step="1" value="<?php echo esc_attr( absint( $hero['games_on_google_play'] ) ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-reviews"><?php esc_html_e( 'Reviews', 'gcplugin' ); ?></label></th>
+							<td>
+								<input id="gcplugin-hero-reviews" name="gcplugin_homepage_hero[phantom_combat_reviews]" type="number" min="0" step="1" value="<?php echo esc_attr( absint( $hero['phantom_combat_reviews'] ) ); ?>">
+								<p class="description"><?php esc_html_e( 'Enter the review count you want to display and update it manually from your Google Play listings.', 'gcplugin' ); ?></p>
 							</td>
 						</tr>
 					</tbody>
