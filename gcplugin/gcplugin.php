@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.4' );
+define( 'GCPLUGIN_VERSION', '1.0.5' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -44,7 +44,7 @@ final class GCPlugin_GitHub_Updater {
 			'manage_options',
 			'gcplugin',
 			array( $this, 'render_admin_page' ),
-			'dashicons-admin-plugins'
+			'dashicons-games'
 		);
 	}
 
