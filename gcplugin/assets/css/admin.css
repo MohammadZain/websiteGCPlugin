@@ -1,0 +1,92 @@
+.gcplugin-home-cover {
+	margin: 20px 0 24px;
+	padding: 32px 36px;
+	border-radius: 12px;
+	background: radial-gradient(circle at 85% 20%, rgba(0, 229, 160, 0.2), transparent 32%), linear-gradient(120deg, #050706, #10251c);
+	color: #f5faf7;
+}
+
+.gcplugin-home-kicker {
+	color: #63efc4;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+}
+
+.gcplugin-home-cover h1 {
+	margin: 12px 0 6px;
+	color: #f5faf7;
+	font-size: 32px;
+}
+
+.gcplugin-home-cover p {
+	margin: 0;
+	color: #c4d2cb;
+	font-size: 14px;
+}
+
+.gcplugin-home-grid {
+	display: grid;
+	max-width: 1100px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+}
+
+.gcplugin-home-card {
+	padding: 22px 24px;
+	border: 1px solid #dcdcde;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.gcplugin-home-card h2 {
+	margin: 0 0 12px;
+	font-size: 18px;
+}
+
+.gcplugin-update-status {
+	margin: 0 0 18px;
+	font-weight: 600;
+}
+
+.gcplugin-status-current {
+	color: #008a20;
+}
+
+.gcplugin-status-update {
+	color: #b26200;
+}
+
+.gcplugin-status-error {
+	color: #b32d2e;
+}
+
+.gcplugin-update-card dl {
+	margin: 0 0 20px;
+}
+
+.gcplugin-update-card dl div {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 8px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.gcplugin-update-card dt {
+	font-weight: 600;
+}
+
+.gcplugin-update-card dd {
+	margin: 0;
+}
+
+@media (max-width: 782px) {
+	.gcplugin-home-cover {
+		padding: 24px;
+	}
+
+	.gcplugin-home-grid {
+		grid-template-columns: 1fr;
+	}
+}

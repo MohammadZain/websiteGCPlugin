@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.11
+ * Version: 1.0.12
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.11' );
+define( 'GCPLUGIN_VERSION', '1.0.12' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -74,6 +74,18 @@ final class GCPlugin_GitHub_Updater {
 			'gcplugin-top-bar-buttons',
 			array( $this, 'render_top_bar_buttons_page' )
 		);
+
+		global $submenu;
+		if ( isset( $submenu['gcplugin'] ) ) {
+			foreach ( $submenu['gcplugin'] as &$submenu_item ) {
+				if ( isset( $submenu_item[2] ) && 'gcplugin' === $submenu_item[2] ) {
+					$submenu_item[0] = __( 'Home', 'gcplugin' );
+					$submenu_item[3] = __( 'Home', 'gcplugin' );
+					break;
+				}
+			}
+			unset( $submenu_item );
+		}
 	}
 
 	public function register_settings() {
@@ -204,6 +216,16 @@ final class GCPlugin_GitHub_Updater {
 	}
 
 	public function enqueue_admin_assets( $hook_suffix ) {
+		if ( 'toplevel_page_gcplugin' === $hook_suffix ) {
+			wp_enqueue_style(
+				'gcplugin-admin',
+				plugin_dir_url( GCPLUGIN_FILE ) . 'assets/css/admin.css',
+				array(),
+				GCPLUGIN_VERSION
+			);
+			return;
+		}
+
 		if ( 'gcplugin_page_gcplugin-featured-game' === $hook_suffix ) {
 			wp_enqueue_media();
 			wp_enqueue_script(
@@ -344,40 +366,71 @@ final class GCPlugin_GitHub_Updater {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
 		}
 
-		$repository_url = 'https://github.com/' . GCPLUGIN_GITHUB_REPOSITORY;
+		$release = $this->get_latest_release();
+
+		if ( is_wp_error( $release ) ) {
+			$latest_version = __( 'Unavailable', 'gcplugin' );
+			$status_class   = 'gcplugin-status-error';
+			$status_message = $release->get_error_message();
+		} elseif ( version_compare( $release['version'], GCPLUGIN_VERSION, '>' ) ) {
+			$latest_version = $release['version'];
+			$status_class   = 'gcplugin-status-update';
+			$status_message = sprintf(
+				/* translators: %s: latest available plugin version. */
+				__( 'A new version is available: %s', 'gcplugin' ),
+				$release['version']
+			);
+		} else {
+			$latest_version = $release['version'];
+			$status_class   = 'gcplugin-status-current';
+			$status_message = __( 'GCPlugin is up to date.', 'gcplugin' );
+		}
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'GC-Plugin', 'gcplugin' ); ?></h1>
-			<p><?php esc_html_e( 'Manage homepage content using the dedicated sections in the GC-Plugin menu.', 'gcplugin' ); ?></p>
-			<p>
+			<div class="gcplugin-home-cover">
+				<span class="gcplugin-home-kicker"><?php esc_html_e( 'GAME CURE STUDIO', 'gcplugin' ); ?></span>
+				<h1><?php esc_html_e( 'GC-Plugin Home', 'gcplugin' ); ?></h1>
+				<p><?php esc_html_e( 'Manage your homepage content and keep your plugin up to date.', 'gcplugin' ); ?></p>
+			</div>
+
+			<div class="gcplugin-home-grid">
+				<section class="gcplugin-home-card gcplugin-update-card">
+					<h2><?php esc_html_e( 'Plugin updates', 'gcplugin' ); ?></h2>
+					<p class="gcplugin-update-status <?php echo esc_attr( $status_class ); ?>"><?php echo esc_html( $status_message ); ?></p>
+					<dl>
+						<div><dt><?php esc_html_e( 'Installed version', 'gcplugin' ); ?></dt><dd><?php echo esc_html( GCPLUGIN_VERSION ); ?></dd></div>
+						<div><dt><?php esc_html_e( 'Latest release', 'gcplugin' ); ?></dt><dd><?php echo esc_html( $latest_version ); ?></dd></div>
+					</dl>
+					<p>
+						<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
+							<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
+						</a>
+						<a class="button" href="<?php echo esc_url( 'https://github.com/' . GCPLUGIN_GITHUB_REPOSITORY . '/releases/latest' ); ?>" target="_blank" rel="noopener noreferrer">
+							<?php esc_html_e( 'View latest release', 'gcplugin' ); ?>
+						</a>
+					</p>
+				</section>
+
+				<section class="gcplugin-home-card">
+					<h2><?php esc_html_e( 'Homepage settings', 'gcplugin' ); ?></h2>
+					<p><?php esc_html_e( 'Choose which homepage content to edit.', 'gcplugin' ); ?></p>
+					<p>
 				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-featured-game' ) ); ?>">
 					<?php esc_html_e( 'Edit featured game', 'gcplugin' ); ?>
 				</a>
+					</p>
+					<p>
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-homepage-text' ) ); ?>">
 					<?php esc_html_e( 'Edit homepage text', 'gcplugin' ); ?>
 				</a>
+					</p>
+					<p>
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-top-bar-buttons' ) ); ?>">
 					<?php esc_html_e( 'Edit top bar buttons', 'gcplugin' ); ?>
 				</a>
-			</p>
-			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
-			<p>
-				<?php
-				printf(
-					/* translators: %s: installed plugin version. */
-					esc_html__( 'Installed version: %s', 'gcplugin' ),
-					esc_html( GCPLUGIN_VERSION )
-				);
-				?>
-			</p>
-			<p>
-				<a class="button" href="<?php echo esc_url( $repository_url ); ?>" target="_blank" rel="noopener noreferrer">
-					<?php esc_html_e( 'View GCPlugin on GitHub', 'gcplugin' ); ?>
-				</a>
-				<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
-					<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
-				</a>
-			</p>
+					</p>
+				</section>
+			</div>
 		</div>
 		<?php
 	}
