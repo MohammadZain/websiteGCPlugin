@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.5' );
+define( 'GCPLUGIN_VERSION', '1.0.6' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -31,10 +31,13 @@ final class GCPlugin_GitHub_Updater {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 10, 3 );
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
+		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_item' ), 100 );
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
 		add_action( 'admin_post_gcplugin_check_updates', array( $this, 'check_for_updates' ) );
 		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
+		add_action( 'init', array( $this, 'register_shortcodes' ) );
 	}
 
 	public function add_admin_page() {
@@ -46,6 +49,108 @@ final class GCPlugin_GitHub_Updater {
 			array( $this, 'render_admin_page' ),
 			'dashicons-games'
 		);
+	}
+
+	public function register_settings() {
+		register_setting(
+			'gcplugin_settings',
+			'gcplugin_featured_game',
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_featured_game' ),
+				'default'           => array(
+					'title'       => '',
+					'description' => '',
+					'image_id'    => 0,
+					'play_url'    => '',
+				),
+			)
+		);
+	}
+
+	public function enqueue_admin_assets( $hook_suffix ) {
+		if ( 'toplevel_page_gcplugin' !== $hook_suffix ) {
+			return;
+		}
+
+		wp_enqueue_media();
+		wp_enqueue_script(
+			'gcplugin-admin',
+			plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/admin.js',
+			array(),
+			GCPLUGIN_VERSION,
+			true
+		);
+		wp_localize_script(
+			'gcplugin-admin',
+			'gcpluginMedia',
+			array(
+				'title'       => __( 'Choose featured game photo', 'gcplugin' ),
+				'button'      => __( 'Use this photo', 'gcplugin' ),
+			)
+		);
+	}
+
+	public function sanitize_featured_game( $input ) {
+		if ( ! is_array( $input ) ) {
+			return array(
+				'title'       => '',
+				'description' => '',
+				'image_id'    => 0,
+				'play_url'    => '',
+			);
+		}
+
+		$image_id = isset( $input['image_id'] ) ? absint( $input['image_id'] ) : 0;
+
+		if ( $image_id && ! wp_attachment_is_image( $image_id ) ) {
+			$image_id = 0;
+		}
+
+		return array(
+			'title'       => isset( $input['title'] ) ? sanitize_text_field( $input['title'] ) : '',
+			'description' => isset( $input['description'] ) ? sanitize_textarea_field( $input['description'] ) : '',
+			'image_id'    => $image_id,
+			'play_url'    => isset( $input['play_url'] ) ? esc_url_raw( $input['play_url'], array( 'https' ) ) : '',
+		);
+	}
+
+	public function register_shortcodes() {
+		add_shortcode( 'gcplugin_featured_game', array( $this, 'render_featured_game' ) );
+	}
+
+	public function render_featured_game() {
+		$game = get_option( 'gcplugin_featured_game', array() );
+
+		if ( ! is_array( $game ) || empty( $game['title'] ) || empty( $game['image_id'] ) ) {
+			return '';
+		}
+
+		$image_url = wp_get_attachment_image_url( absint( $game['image_id'] ), 'large' );
+
+		if ( ! $image_url ) {
+			return '';
+		}
+
+		$description = isset( $game['description'] ) ? $game['description'] : '';
+		$play_url    = isset( $game['play_url'] ) ? $game['play_url'] : '';
+		$output      = '<img src="' . esc_url( $image_url ) . '" alt="' . esc_attr( $game['title'] ) . '" width="512" height="512" fetchpriority="high">';
+		$output     .= '<div class="hero-sticker">';
+		$output     .= '<span class="sticker-icon" aria-hidden="true">⌁</span>';
+		$output     .= '<div><span>' . esc_html__( 'Featured game', 'gcplugin' ) . '</span>';
+		$output     .= '<strong>' . esc_html( $game['title'] ) . '</strong>';
+
+		if ( '' !== $description ) {
+			$output .= '<p class="gcplugin-featured-description">' . esc_html( $description ) . '</p>';
+		}
+
+		if ( '' !== $play_url ) {
+			$output .= '<a class="gcplugin-featured-link" href="' . esc_url( $play_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Play on Google Play', 'gcplugin' ) . '<span aria-hidden="true"> ↗</span></a>';
+		}
+
+		$output .= '</div></div>';
+
+		return $output;
 	}
 
 	public function add_admin_bar_item( $admin_bar ) {
@@ -97,6 +202,46 @@ final class GCPlugin_GitHub_Updater {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'GC-Plugin', 'gcplugin' ); ?></h1>
+			<h2><?php esc_html_e( 'Featured homepage game', 'gcplugin' ); ?></h2>
+			<p><?php esc_html_e( 'Set the game shown in the homepage hero. Add a title and image; description and Google Play link are optional.', 'gcplugin' ); ?></p>
+			<form action="options.php" method="post">
+				<?php settings_fields( 'gcplugin_settings' ); ?>
+				<?php $game = get_option( 'gcplugin_featured_game', array() ); ?>
+				<?php $game = is_array( $game ) ? $game : array(); ?>
+				<table class="form-table" role="presentation">
+					<tbody>
+						<tr>
+							<th scope="row"><label for="gcplugin-featured-title"><?php esc_html_e( 'Game title', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-featured-title" name="gcplugin_featured_game[title]" type="text" value="<?php echo esc_attr( isset( $game['title'] ) ? $game['title'] : '' ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-featured-description"><?php esc_html_e( 'Description', 'gcplugin' ); ?></label></th>
+							<td><textarea class="large-text" id="gcplugin-featured-description" name="gcplugin_featured_game[description]" rows="4"><?php echo esc_textarea( isset( $game['description'] ) ? $game['description'] : '' ); ?></textarea></td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Game photo', 'gcplugin' ); ?></th>
+							<td>
+								<?php
+								$image_id = isset( $game['image_id'] ) ? absint( $game['image_id'] ) : 0;
+								if ( $image_id ) {
+									echo wp_get_attachment_image( $image_id, 'medium', false, array( 'id' => 'gcplugin-featured-image-preview', 'style' => 'display:block;max-width:240px;height:auto;margin-bottom:12px;' ) );
+								} else {
+									echo '<img id="gcplugin-featured-image-preview" alt="" style="display:none;max-width:240px;height:auto;margin-bottom:12px;">';
+								}
+								?>
+								<input id="gcplugin-featured-image-id" name="gcplugin_featured_game[image_id]" type="hidden" value="<?php echo esc_attr( $image_id ); ?>">
+								<button class="button" id="gcplugin-select-image" type="button"><?php esc_html_e( 'Choose photo', 'gcplugin' ); ?></button>
+								<button class="button" id="gcplugin-remove-image" type="button" <?php disabled( ! $image_id ); ?>><?php esc_html_e( 'Remove photo', 'gcplugin' ); ?></button>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-featured-play-url"><?php esc_html_e( 'Google Play link', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-featured-play-url" name="gcplugin_featured_game[play_url]" type="url" value="<?php echo esc_attr( isset( $game['play_url'] ) ? $game['play_url'] : '' ); ?>" placeholder="https://play.google.com/store/apps/details?id=..."></td>
+						</tr>
+					</tbody>
+				</table>
+				<?php submit_button( __( 'Save featured game', 'gcplugin' ) ); ?>
+			</form>
 			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
 			<p>
 				<?php
