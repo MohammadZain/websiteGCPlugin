@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.0' );
+define( 'GCPLUGIN_VERSION', '1.0.1' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -30,6 +30,85 @@ final class GCPlugin_GitHub_Updater {
 	public function __construct() {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 10, 3 );
+		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
+		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_item' ), 100 );
+		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
+	}
+
+	public function add_admin_page() {
+		add_submenu_page(
+			'index.php',
+			__( 'GC-Plugin', 'gcplugin' ),
+			__( 'GC-Plugin', 'gcplugin' ),
+			'manage_options',
+			'gcplugin',
+			array( $this, 'render_admin_page' )
+		);
+	}
+
+	public function add_admin_bar_item( $admin_bar ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$admin_bar->add_node(
+			array(
+				'id'    => 'gcplugin',
+				'title' => esc_html__( 'GC-Plugin', 'gcplugin' ),
+				'href'  => admin_url( 'index.php?page=gcplugin' ),
+			)
+		);
+	}
+
+	public function add_dashboard_widget() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		wp_add_dashboard_widget(
+			'gcplugin_dashboard_widget',
+			__( 'GC-Plugin', 'gcplugin' ),
+			array( $this, 'render_dashboard_widget' )
+		);
+	}
+
+	public function render_dashboard_widget() {
+		?>
+		<p><?php esc_html_e( 'Manage GCPlugin and view its GitHub release source.', 'gcplugin' ); ?></p>
+		<p>
+			<a class="button button-primary" href="<?php echo esc_url( admin_url( 'index.php?page=gcplugin' ) ); ?>">
+				<?php esc_html_e( 'Open GC-Plugin', 'gcplugin' ); ?>
+			</a>
+		</p>
+		<?php
+	}
+
+	public function render_admin_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$repository_url = 'https://github.com/' . GCPLUGIN_GITHUB_REPOSITORY;
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'GC-Plugin', 'gcplugin' ); ?></h1>
+			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
+			<p>
+				<?php
+				printf(
+					/* translators: %s: installed plugin version. */
+					esc_html__( 'Installed version: %s', 'gcplugin' ),
+					esc_html( GCPLUGIN_VERSION )
+				);
+				?>
+			</p>
+			<p>
+				<a class="button" href="<?php echo esc_url( $repository_url ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'View GCPlugin on GitHub', 'gcplugin' ); ?>
+				</a>
+			</p>
+		</div>
+		<?php
 	}
 
 	public function add_update( $transient ) {
