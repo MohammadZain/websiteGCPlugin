@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.17
+ * Version: 1.0.18
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.17' );
+define( 'GCPLUGIN_VERSION', '1.0.18' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -248,12 +248,38 @@ final class GCPlugin_GitHub_Updater {
 				'title'         => isset( $game['title'] ) ? sanitize_text_field( $game['title'] ) : '',
 				'description'   => isset( $game['description'] ) ? sanitize_textarea_field( $game['description'] ) : '',
 				'play_url'      => isset( $game['play_url'] ) ? esc_url_raw( $game['play_url'], array( 'https' ) ) : '',
-				'platforms'     => isset( $game['platforms'] ) ? sanitize_text_field( $game['platforms'] ) : '',
+				'platforms'     => $this->normalize_game_platforms( isset( $game['platforms'] ) ? $game['platforms'] : array() ),
 				'privacy_url'   => isset( $game['privacy_url'] ) ? esc_url_raw( $game['privacy_url'] ) : '',
 			);
 		}
 
 		return $games;
+	}
+
+	private function normalize_game_platforms( $platforms ) {
+		if ( ! is_array( $platforms ) ) {
+			$platforms = is_string( $platforms ) ? preg_split( '/[,|]/', $platforms ) : array();
+		}
+
+		$normalized = array();
+		foreach ( $platforms as $platform ) {
+			if ( ! is_scalar( $platform ) ) {
+				continue;
+			}
+
+			$platform = strtolower( sanitize_text_field( (string) $platform ) );
+			if ( false !== strpos( $platform, 'android' ) ) {
+				$normalized[] = 'android';
+			}
+			if ( false !== strpos( $platform, 'ios' ) || false !== strpos( $platform, 'iphone' ) || false !== strpos( $platform, 'apple' ) ) {
+				$normalized[] = 'ios';
+			}
+			if ( false !== strpos( $platform, 'steam' ) ) {
+				$normalized[] = 'steam';
+			}
+		}
+
+		return array_values( array_unique( $normalized ) );
 	}
 
 	private function get_homepage_hero_defaults() {
@@ -756,10 +782,15 @@ final class GCPlugin_GitHub_Updater {
 
 		$saved_games = get_option( 'gcplugin_games', array() );
 		$games       = is_array( $saved_games ) ? $saved_games : array();
+		$platform_options = array(
+			'android' => __( 'Android', 'gcplugin' ),
+			'ios'     => __( 'iOS', 'gcplugin' ),
+			'steam'   => __( 'Steam', 'gcplugin' ),
+		);
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Games', 'gcplugin' ); ?></h1>
-			<p><?php esc_html_e( 'Create and manage the game cards shown in the homepage Games section. Images are displayed as square 1:1 crops. Add supported platforms as a short label; privacy policy links are optional.', 'gcplugin' ); ?></p>
+			<p><?php esc_html_e( 'Create and manage the game cards shown in the homepage Games section. Images are displayed as square 1:1 crops. Select available platforms to show their icons on each card; privacy policy links are optional.', 'gcplugin' ); ?></p>
 			<form action="options.php" method="post">
 				<?php settings_fields( 'gcplugin_games_settings' ); ?>
 				<input name="gcplugin_games[_gcplugin_empty]" type="hidden" value="">
@@ -781,6 +812,7 @@ final class GCPlugin_GitHub_Updater {
 							)
 						);
 						$image_id = absint( $game['image_id'] );
+						$game['platforms'] = $this->normalize_game_platforms( $game['platforms'] );
 						?>
 						<div class="gcplugin-game-row" style="padding:20px 0;border-bottom:1px solid #dcdcde;">
 							<h2><?php echo esc_html( sprintf( __( 'Game %d', 'gcplugin' ), $index + 1 ) ); ?></h2>
@@ -814,8 +846,15 @@ final class GCPlugin_GitHub_Updater {
 										<td><input class="regular-text" id="gcplugin-game-play-url-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][play_url]" type="url" value="<?php echo esc_attr( $game['play_url'] ); ?>" placeholder="https://play.google.com/store/apps/details?id=..."></td>
 									</tr>
 									<tr>
-										<th scope="row"><label for="gcplugin-game-platforms-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></label></th>
-										<td><input class="regular-text" id="gcplugin-game-platforms-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][platforms]" type="text" value="<?php echo esc_attr( $game['platforms'] ); ?>" placeholder="Android, iOS"></td>
+										<th scope="row"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></th>
+										<td>
+											<fieldset>
+												<legend class="screen-reader-text"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></legend>
+												<?php foreach ( $platform_options as $platform_value => $platform_label ) : ?>
+													<label style="margin-right:12px;"><input name="gcplugin_games[<?php echo esc_attr( $index ); ?>][platforms][]" type="checkbox" value="<?php echo esc_attr( $platform_value ); ?>" <?php checked( in_array( $platform_value, $game['platforms'], true ) ); ?>> <?php echo esc_html( $platform_label ); ?></label>
+												<?php endforeach; ?>
+											</fieldset>
+										</td>
 									</tr>
 									<tr>
 										<th scope="row"><label for="gcplugin-game-privacy-url-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Privacy policy URL (optional)', 'gcplugin' ); ?></label></th>
@@ -854,8 +893,15 @@ final class GCPlugin_GitHub_Updater {
 									<td><input class="regular-text" id="gcplugin-game-play-url-__INDEX__" name="gcplugin_games[__INDEX__][play_url]" type="url" value="" placeholder="https://play.google.com/store/apps/details?id=..."></td>
 								</tr>
 								<tr>
-									<th scope="row"><label for="gcplugin-game-platforms-__INDEX__"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></label></th>
-									<td><input class="regular-text" id="gcplugin-game-platforms-__INDEX__" name="gcplugin_games[__INDEX__][platforms]" type="text" value="" placeholder="Android, iOS"></td>
+									<th scope="row"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></th>
+									<td>
+										<fieldset>
+											<legend class="screen-reader-text"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></legend>
+											<?php foreach ( $platform_options as $platform_value => $platform_label ) : ?>
+												<label style="margin-right:12px;"><input name="gcplugin_games[__INDEX__][platforms][]" type="checkbox" value="<?php echo esc_attr( $platform_value ); ?>"> <?php echo esc_html( $platform_label ); ?></label>
+											<?php endforeach; ?>
+										</fieldset>
+									</td>
 								</tr>
 								<tr>
 									<th scope="row"><label for="gcplugin-game-privacy-url-__INDEX__"><?php esc_html_e( 'Privacy policy URL (optional)', 'gcplugin' ); ?></label></th>
