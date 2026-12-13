@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.12
+ * Version: 1.0.13
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.12' );
+define( 'GCPLUGIN_VERSION', '1.0.13' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -31,6 +31,8 @@ final class GCPlugin_GitHub_Updater {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 10, 3 );
 		add_filter( 'plugin_action_links_' . plugin_basename( GCPLUGIN_FILE ), array( $this, 'add_plugin_action_links' ) );
+		add_filter( 'custom_menu_order', '__return_true' );
+		add_filter( 'menu_order', array( $this, 'move_plugin_menu_before_appearance' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -86,6 +88,24 @@ final class GCPlugin_GitHub_Updater {
 			}
 			unset( $submenu_item );
 		}
+	}
+
+	public function move_plugin_menu_before_appearance( $menu_order ) {
+		if ( ! is_array( $menu_order ) ) {
+			return $menu_order;
+		}
+
+		$plugin_position = array_search( 'gcplugin', $menu_order, true );
+
+		if ( false === $plugin_position || false === array_search( 'themes.php', $menu_order, true ) ) {
+			return $menu_order;
+		}
+
+		array_splice( $menu_order, $plugin_position, 1 );
+		$appearance_position = array_search( 'themes.php', $menu_order, true );
+		array_splice( $menu_order, $appearance_position, 0, array( 'gcplugin' ) );
+
+		return $menu_order;
 	}
 
 	public function register_settings() {
