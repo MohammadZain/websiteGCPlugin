@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.6' );
+define( 'GCPLUGIN_VERSION', '1.0.7' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -30,6 +30,7 @@ final class GCPlugin_GitHub_Updater {
 	public function __construct() {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 10, 3 );
+		add_filter( 'plugin_action_links_' . plugin_basename( GCPLUGIN_FILE ), array( $this, 'add_plugin_action_links' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -280,7 +281,11 @@ final class GCPlugin_GitHub_Updater {
 			: ( version_compare( $release['version'], GCPLUGIN_VERSION, '>' ) ? 'available' : 'current' );
 
 		set_transient( 'gcplugin_update_notice_' . get_current_user_id(), $notice, MINUTE_IN_SECONDS );
-		wp_safe_redirect( admin_url( 'admin.php?page=gcplugin' ) );
+		$redirect_url = isset( $_GET['return_to'] ) && 'plugins' === sanitize_key( wp_unslash( $_GET['return_to'] ) )
+			? admin_url( 'plugins.php' )
+			: admin_url( 'admin.php?page=gcplugin' );
+
+		wp_safe_redirect( $redirect_url );
 		exit;
 	}
 
@@ -315,11 +320,27 @@ final class GCPlugin_GitHub_Updater {
 		<?php
 	}
 
-	private function get_check_updates_url() {
+	private function get_check_updates_url( $return_to = 'gcplugin' ) {
+		$url = admin_url( 'admin-post.php?action=gcplugin_check_updates' );
+
+		if ( 'plugins' === $return_to ) {
+			$url = add_query_arg( 'return_to', 'plugins', $url );
+		}
+
 		return wp_nonce_url(
-			admin_url( 'admin-post.php?action=gcplugin_check_updates' ),
+			$url,
 			'gcplugin_check_updates'
 		);
+	}
+
+	public function add_plugin_action_links( $links ) {
+		$links[] = sprintf(
+			'<a href="%1$s">%2$s</a>',
+			esc_url( $this->get_check_updates_url( 'plugins' ) ),
+			esc_html__( 'Check for updates', 'gcplugin' )
+		);
+
+		return $links;
 	}
 
 	public function add_update( $transient ) {
