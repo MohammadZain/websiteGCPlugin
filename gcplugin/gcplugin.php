@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.8
+ * Version: 1.0.9
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.8' );
+define( 'GCPLUGIN_VERSION', '1.0.9' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -49,6 +49,22 @@ final class GCPlugin_GitHub_Updater {
 			'gcplugin',
 			array( $this, 'render_admin_page' ),
 			'dashicons-games'
+		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'Featured Homepage Game', 'gcplugin' ),
+			__( 'Featured Game', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-featured-game',
+			array( $this, 'render_featured_game_page' )
+		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'Homepage Hero Text', 'gcplugin' ),
+			__( 'Homepage Text', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-homepage-text',
+			array( $this, 'render_homepage_hero_page' )
 		);
 	}
 
@@ -115,7 +131,7 @@ final class GCPlugin_GitHub_Updater {
 	}
 
 	public function enqueue_admin_assets( $hook_suffix ) {
-		if ( 'toplevel_page_gcplugin' !== $hook_suffix ) {
+		if ( 'gcplugin_page_gcplugin-featured-game' !== $hook_suffix ) {
 			return;
 		}
 
@@ -248,12 +264,51 @@ final class GCPlugin_GitHub_Updater {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'GC-Plugin', 'gcplugin' ); ?></h1>
-			<h2><?php esc_html_e( 'Featured homepage game', 'gcplugin' ); ?></h2>
+			<p><?php esc_html_e( 'Manage homepage content using the dedicated sections in the GC-Plugin menu.', 'gcplugin' ); ?></p>
+			<p>
+				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-featured-game' ) ); ?>">
+					<?php esc_html_e( 'Edit featured game', 'gcplugin' ); ?>
+				</a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-homepage-text' ) ); ?>">
+					<?php esc_html_e( 'Edit homepage text', 'gcplugin' ); ?>
+				</a>
+			</p>
+			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
+			<p>
+				<?php
+				printf(
+					/* translators: %s: installed plugin version. */
+					esc_html__( 'Installed version: %s', 'gcplugin' ),
+					esc_html( GCPLUGIN_VERSION )
+				);
+				?>
+			</p>
+			<p>
+				<a class="button" href="<?php echo esc_url( $repository_url ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'View GCPlugin on GitHub', 'gcplugin' ); ?>
+				</a>
+				<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
+					<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
+				</a>
+			</p>
+		</div>
+		<?php
+	}
+
+	public function render_featured_game_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$game     = get_option( 'gcplugin_featured_game', array() );
+		$game     = is_array( $game ) ? $game : array();
+		$image_id = isset( $game['image_id'] ) ? absint( $game['image_id'] ) : 0;
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Featured Homepage Game', 'gcplugin' ); ?></h1>
 			<p><?php esc_html_e( 'Set the game shown in the homepage hero. Add a title and image; description and Google Play link are optional.', 'gcplugin' ); ?></p>
 			<form action="options.php" method="post">
 				<?php settings_fields( 'gcplugin_settings' ); ?>
-				<?php $game = get_option( 'gcplugin_featured_game', array() ); ?>
-				<?php $game = is_array( $game ) ? $game : array(); ?>
 				<table class="form-table" role="presentation">
 					<tbody>
 						<tr>
@@ -268,7 +323,6 @@ final class GCPlugin_GitHub_Updater {
 							<th scope="row"><?php esc_html_e( 'Game photo', 'gcplugin' ); ?></th>
 							<td>
 								<?php
-								$image_id = isset( $game['image_id'] ) ? absint( $game['image_id'] ) : 0;
 								if ( $image_id ) {
 									echo wp_get_attachment_image( $image_id, 'medium', false, array( 'id' => 'gcplugin-featured-image-preview', 'style' => 'display:block;max-width:240px;height:auto;margin-bottom:12px;' ) );
 								} else {
@@ -288,15 +342,23 @@ final class GCPlugin_GitHub_Updater {
 				</table>
 				<?php submit_button( __( 'Save featured game', 'gcplugin' ) ); ?>
 			</form>
-			<hr>
-			<h2><?php esc_html_e( 'Homepage hero text', 'gcplugin' ); ?></h2>
+		</div>
+		<?php
+	}
+
+	public function render_homepage_hero_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$hero = get_option( 'gcplugin_homepage_hero', array() );
+		$hero = wp_parse_args( is_array( $hero ) ? $hero : array(), $this->get_homepage_hero_defaults() );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Homepage Hero Text', 'gcplugin' ); ?></h1>
 			<p><?php esc_html_e( 'Edit the wording and links in the homepage hero section shown in your theme.', 'gcplugin' ); ?></p>
 			<form action="options.php" method="post">
 				<?php settings_fields( 'gcplugin_hero_settings' ); ?>
-				<?php
-				$hero = get_option( 'gcplugin_homepage_hero', array() );
-				$hero = wp_parse_args( is_array( $hero ) ? $hero : array(), $this->get_homepage_hero_defaults() );
-				?>
 				<table class="form-table" role="presentation">
 					<tbody>
 						<tr>
@@ -335,24 +397,6 @@ final class GCPlugin_GitHub_Updater {
 				</table>
 				<?php submit_button( __( 'Save homepage text', 'gcplugin' ) ); ?>
 			</form>
-			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
-			<p>
-				<?php
-				printf(
-					/* translators: %s: installed plugin version. */
-					esc_html__( 'Installed version: %s', 'gcplugin' ),
-					esc_html( GCPLUGIN_VERSION )
-				);
-				?>
-			</p>
-			<p>
-				<a class="button" href="<?php echo esc_url( $repository_url ); ?>" target="_blank" rel="noopener noreferrer">
-					<?php esc_html_e( 'View GCPlugin on GitHub', 'gcplugin' ); ?>
-				</a>
-				<a class="button button-primary" href="<?php echo esc_url( $this->get_check_updates_url() ); ?>">
-					<?php esc_html_e( 'Check for updates', 'gcplugin' ); ?>
-				</a>
-			</p>
 		</div>
 		<?php
 	}
