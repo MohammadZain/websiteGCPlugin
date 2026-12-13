@@ -10,6 +10,7 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
 4. Open the standalone **GC-Plugin** item in the WordPress admin sidebar to access the plugin page and update checker.
 5. On the GC-Plugin page, set the featured homepage game's title and photo, with an optional description and Google Play link. The Game Cure Studio theme displays the saved game in its homepage hero.
 6. To check for a release from the installed plugins list, use **Plugins → GCPlugin → Check for updates**.
+7. Edit the homepage hero's small heading, main and highlighted heading, description, button text and links, and note in the **Homepage hero text** section of GC-Plugin.
 
 ## Publish an update
 

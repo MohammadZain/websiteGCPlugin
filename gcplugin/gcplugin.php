@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.7
+ * Version: 1.0.8
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.7' );
+define( 'GCPLUGIN_VERSION', '1.0.8' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -67,6 +67,51 @@ final class GCPlugin_GitHub_Updater {
 				),
 			)
 		);
+		register_setting(
+			'gcplugin_hero_settings',
+			'gcplugin_homepage_hero',
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_homepage_hero' ),
+				'default'           => $this->get_homepage_hero_defaults(),
+			)
+		);
+	}
+
+	private function get_homepage_hero_defaults() {
+		return array(
+			'eyebrow'             => __( 'Independent mobile game studio', 'gcplugin' ),
+			'heading'             => __( 'Built for the thrill of the next', 'gcplugin' ),
+			'heading_highlight'   => __( 'level.', 'gcplugin' ),
+			'description'         => __( 'We create action-packed mobile worlds made for quick escapes, big moments, and one-more-round kind of fun.', 'gcplugin' ),
+			'primary_button_text' => __( 'Explore our games', 'gcplugin' ),
+			'primary_button_url'  => '#games',
+			'google_play_url'     => 'https://play.google.com/store/apps/dev?id=8291642527152064706&hl=en',
+			'note'                => __( 'Made for mobile. Ready when you are.', 'gcplugin' ),
+		);
+	}
+
+	public function sanitize_homepage_hero( $input ) {
+		if ( ! is_array( $input ) ) {
+			return $this->get_homepage_hero_defaults();
+		}
+
+		$defaults = $this->get_homepage_hero_defaults();
+		$hero     = array();
+
+		foreach ( array( 'eyebrow', 'heading', 'heading_highlight', 'primary_button_text', 'note' ) as $field ) {
+			$hero[ $field ] = isset( $input[ $field ] ) ? sanitize_text_field( $input[ $field ] ) : '';
+		}
+
+		$hero['description'] = isset( $input['description'] ) ? sanitize_textarea_field( $input['description'] ) : '';
+		$hero['primary_button_url'] = isset( $input['primary_button_url'] )
+			? esc_url_raw( $input['primary_button_url'] )
+			: $defaults['primary_button_url'];
+		$hero['google_play_url'] = isset( $input['google_play_url'] )
+			? esc_url_raw( $input['google_play_url'], array( 'https' ) )
+			: $defaults['google_play_url'];
+
+		return $hero;
 	}
 
 	public function enqueue_admin_assets( $hook_suffix ) {
@@ -242,6 +287,53 @@ final class GCPlugin_GitHub_Updater {
 					</tbody>
 				</table>
 				<?php submit_button( __( 'Save featured game', 'gcplugin' ) ); ?>
+			</form>
+			<hr>
+			<h2><?php esc_html_e( 'Homepage hero text', 'gcplugin' ); ?></h2>
+			<p><?php esc_html_e( 'Edit the wording and links in the homepage hero section shown in your theme.', 'gcplugin' ); ?></p>
+			<form action="options.php" method="post">
+				<?php settings_fields( 'gcplugin_hero_settings' ); ?>
+				<?php
+				$hero = get_option( 'gcplugin_homepage_hero', array() );
+				$hero = wp_parse_args( is_array( $hero ) ? $hero : array(), $this->get_homepage_hero_defaults() );
+				?>
+				<table class="form-table" role="presentation">
+					<tbody>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-eyebrow"><?php esc_html_e( 'Small heading', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-eyebrow" name="gcplugin_homepage_hero[eyebrow]" type="text" value="<?php echo esc_attr( $hero['eyebrow'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-heading"><?php esc_html_e( 'Main heading', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-heading" name="gcplugin_homepage_hero[heading]" type="text" value="<?php echo esc_attr( $hero['heading'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-heading-highlight"><?php esc_html_e( 'Highlighted heading text', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-heading-highlight" name="gcplugin_homepage_hero[heading_highlight]" type="text" value="<?php echo esc_attr( $hero['heading_highlight'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-description"><?php esc_html_e( 'Description', 'gcplugin' ); ?></label></th>
+							<td><textarea class="large-text" id="gcplugin-hero-description" name="gcplugin_homepage_hero[description]" rows="4"><?php echo esc_textarea( $hero['description'] ); ?></textarea></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-primary-button-text"><?php esc_html_e( 'Main button text', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-primary-button-text" name="gcplugin_homepage_hero[primary_button_text]" type="text" value="<?php echo esc_attr( $hero['primary_button_text'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-primary-button-url"><?php esc_html_e( 'Main button link', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-primary-button-url" name="gcplugin_homepage_hero[primary_button_url]" type="text" value="<?php echo esc_attr( $hero['primary_button_url'] ); ?>" placeholder="#games"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-google-play-url"><?php esc_html_e( 'Google Play badge link', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-google-play-url" name="gcplugin_homepage_hero[google_play_url]" type="url" value="<?php echo esc_attr( $hero['google_play_url'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-note"><?php esc_html_e( 'Note under the buttons', 'gcplugin' ); ?></label></th>
+							<td><input class="regular-text" id="gcplugin-hero-note" name="gcplugin_homepage_hero[note]" type="text" value="<?php echo esc_attr( $hero['note'] ); ?>"></td>
+						</tr>
+					</tbody>
+				</table>
+				<?php submit_button( __( 'Save homepage text', 'gcplugin' ) ); ?>
 			</form>
 			<p><?php esc_html_e( 'GCPlugin updates are delivered through stable GitHub Releases.', 'gcplugin' ); ?></p>
 			<p>
