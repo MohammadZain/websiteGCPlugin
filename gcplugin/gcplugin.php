@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.14
+ * Version: 1.0.15
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.14' );
+define( 'GCPLUGIN_VERSION', '1.0.15' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -75,6 +75,14 @@ final class GCPlugin_GitHub_Updater {
 			'manage_options',
 			'gcplugin-top-bar-buttons',
 			array( $this, 'render_top_bar_buttons_page' )
+		);
+		add_submenu_page(
+			'gcplugin',
+			__( 'Games', 'gcplugin' ),
+			__( 'Games', 'gcplugin' ),
+			'manage_options',
+			'gcplugin-games',
+			array( $this, 'render_games_page' )
 		);
 
 		global $submenu;
@@ -141,6 +149,15 @@ final class GCPlugin_GitHub_Updater {
 				'default'           => $this->get_default_top_bar_buttons(),
 			)
 		);
+		register_setting(
+			'gcplugin_games_settings',
+			'gcplugin_games',
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_games' ),
+				'default'           => array(),
+			)
+		);
 	}
 
 	private function get_default_top_bar_buttons() {
@@ -197,6 +214,36 @@ final class GCPlugin_GitHub_Updater {
 		}
 
 		return $buttons;
+	}
+
+	public function sanitize_games( $input ) {
+		if ( ! is_array( $input ) ) {
+			return array();
+		}
+
+		$games = array();
+
+		foreach ( $input as $game ) {
+			if ( ! is_array( $game ) ) {
+				continue;
+			}
+
+			$image_id = isset( $game['image_id'] ) ? absint( $game['image_id'] ) : 0;
+			if ( $image_id && ! wp_attachment_is_image( $image_id ) ) {
+				$image_id = 0;
+			}
+
+			$games[] = array(
+				'image_id'      => $image_id,
+				'title'         => isset( $game['title'] ) ? sanitize_text_field( $game['title'] ) : '',
+				'description'   => isset( $game['description'] ) ? sanitize_textarea_field( $game['description'] ) : '',
+				'play_url'      => isset( $game['play_url'] ) ? esc_url_raw( $game['play_url'], array( 'https' ) ) : '',
+				'platforms'     => isset( $game['platforms'] ) ? sanitize_text_field( $game['platforms'] ) : '',
+				'privacy_url'   => isset( $game['privacy_url'] ) ? esc_url_raw( $game['privacy_url'] ) : '',
+			);
+		}
+
+		return $games;
 	}
 
 	private function get_homepage_hero_defaults() {
@@ -269,6 +316,26 @@ final class GCPlugin_GitHub_Updater {
 		$current_page = isset( $_GET['page'] ) && is_string( $_GET['page'] )
 			? sanitize_key( wp_unslash( $_GET['page'] ) )
 			: '';
+
+		if ( 'gcplugin-games' === $current_page ) {
+			wp_enqueue_media();
+			wp_enqueue_script(
+				'gcplugin-games',
+				plugin_dir_url( GCPLUGIN_FILE ) . 'assets/js/games.js',
+				array(),
+				GCPLUGIN_VERSION,
+				true
+			);
+			wp_localize_script(
+				'gcplugin-games',
+				'gcpluginGamesMedia',
+				array(
+					'title'  => __( 'Choose game image', 'gcplugin' ),
+					'button' => __( 'Use this image', 'gcplugin' ),
+				)
+			);
+			return;
+		}
 
 		if ( 'gcplugin-top-bar-buttons' !== $current_page ) {
 			return;
@@ -451,6 +518,9 @@ final class GCPlugin_GitHub_Updater {
 					<p>
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-top-bar-buttons' ) ); ?>">
 					<?php esc_html_e( 'Edit top bar buttons', 'gcplugin' ); ?>
+				</a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=gcplugin-games' ) ); ?>">
+					<?php esc_html_e( 'Manage games', 'gcplugin' ); ?>
 				</a>
 					</p>
 				</section>
@@ -640,6 +710,130 @@ final class GCPlugin_GitHub_Updater {
 				</template>
 				<p><button class="button" id="gcplugin-add-top-bar-button" type="button"><?php esc_html_e( 'Add button', 'gcplugin' ); ?></button></p>
 				<?php submit_button( __( 'Save top bar buttons', 'gcplugin' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public function render_games_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'gcplugin' ) );
+		}
+
+		$saved_games = get_option( 'gcplugin_games', array() );
+		$games       = is_array( $saved_games ) ? $saved_games : array();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Games', 'gcplugin' ); ?></h1>
+			<p><?php esc_html_e( 'Create and manage the game cards shown in the homepage Games section. Images are displayed as square 1:1 crops. Add supported platforms as a short label; privacy policy links are optional.', 'gcplugin' ); ?></p>
+			<form action="options.php" method="post">
+				<?php settings_fields( 'gcplugin_games_settings' ); ?>
+				<input name="gcplugin_games[_gcplugin_empty]" type="hidden" value="">
+				<div id="gcplugin-games-list" data-next-index="<?php echo esc_attr( count( $games ) ); ?>">
+					<?php foreach ( $games as $index => $game ) : ?>
+						<?php
+						if ( ! is_array( $game ) ) {
+							continue;
+						}
+						$game = wp_parse_args(
+							$game,
+							array(
+								'image_id'    => 0,
+								'title'       => '',
+								'description' => '',
+								'play_url'    => '',
+								'platforms'   => '',
+								'privacy_url' => '',
+							)
+						);
+						$image_id = absint( $game['image_id'] );
+						?>
+						<div class="gcplugin-game-row" style="padding:20px 0;border-bottom:1px solid #dcdcde;">
+							<h2><?php echo esc_html( sprintf( __( 'Game %d', 'gcplugin' ), $index + 1 ) ); ?></h2>
+							<table class="form-table" role="presentation">
+								<tbody>
+									<tr>
+										<th scope="row"><?php esc_html_e( 'Game image', 'gcplugin' ); ?></th>
+										<td>
+											<?php
+											if ( $image_id && wp_attachment_is_image( $image_id ) ) {
+												echo wp_get_attachment_image( $image_id, 'medium', false, array( 'class' => 'gcplugin-game-image-preview', 'style' => 'display:block;width:180px;height:180px;object-fit:cover;margin-bottom:12px;' ) );
+											} else {
+												echo '<img class="gcplugin-game-image-preview" alt="" style="display:none;width:180px;height:180px;object-fit:cover;margin-bottom:12px;">';
+											}
+											?>
+											<input class="gcplugin-game-image-id" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][image_id]" type="hidden" value="<?php echo esc_attr( $image_id ); ?>">
+											<button class="button gcplugin-game-select-image" type="button"><?php esc_html_e( 'Choose image', 'gcplugin' ); ?></button>
+											<button class="button gcplugin-game-remove-image" type="button" <?php disabled( ! $image_id ); ?>><?php esc_html_e( 'Remove image', 'gcplugin' ); ?></button>
+										</td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-title-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Title', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-game-title-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][title]" type="text" value="<?php echo esc_attr( $game['title'] ); ?>"></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-description-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Small description', 'gcplugin' ); ?></label></th>
+										<td><textarea class="large-text" id="gcplugin-game-description-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][description]" rows="2"><?php echo esc_textarea( $game['description'] ); ?></textarea></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-play-url-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Play Store URL', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-game-play-url-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][play_url]" type="url" value="<?php echo esc_attr( $game['play_url'] ); ?>" placeholder="https://play.google.com/store/apps/details?id=..."></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-platforms-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-game-platforms-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][platforms]" type="text" value="<?php echo esc_attr( $game['platforms'] ); ?>" placeholder="Android, iOS"></td>
+									</tr>
+									<tr>
+										<th scope="row"><label for="gcplugin-game-privacy-url-<?php echo esc_attr( $index ); ?>"><?php esc_html_e( 'Privacy policy URL (optional)', 'gcplugin' ); ?></label></th>
+										<td><input class="regular-text" id="gcplugin-game-privacy-url-<?php echo esc_attr( $index ); ?>" name="gcplugin_games[<?php echo esc_attr( $index ); ?>][privacy_url]" type="url" value="<?php echo esc_attr( $game['privacy_url'] ); ?>" placeholder="https://example.com/privacy-policy"></td>
+									</tr>
+								</tbody>
+							</table>
+							<button class="button-link-delete gcplugin-remove-game" type="button"><?php esc_html_e( 'Remove game', 'gcplugin' ); ?></button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<template id="gcplugin-game-template">
+					<div class="gcplugin-game-row" style="padding:20px 0;border-bottom:1px solid #dcdcde;">
+						<h2><?php esc_html_e( 'New game', 'gcplugin' ); ?></h2>
+						<table class="form-table" role="presentation">
+							<tbody>
+								<tr>
+									<th scope="row"><?php esc_html_e( 'Game image', 'gcplugin' ); ?></th>
+									<td>
+										<img class="gcplugin-game-image-preview" alt="" style="display:none;width:180px;height:180px;object-fit:cover;margin-bottom:12px;">
+										<input class="gcplugin-game-image-id" name="gcplugin_games[__INDEX__][image_id]" type="hidden" value="">
+										<button class="button gcplugin-game-select-image" type="button"><?php esc_html_e( 'Choose image', 'gcplugin' ); ?></button>
+										<button class="button gcplugin-game-remove-image" type="button" disabled><?php esc_html_e( 'Remove image', 'gcplugin' ); ?></button>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-title-__INDEX__"><?php esc_html_e( 'Title', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-game-title-__INDEX__" name="gcplugin_games[__INDEX__][title]" type="text" value=""></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-description-__INDEX__"><?php esc_html_e( 'Small description', 'gcplugin' ); ?></label></th>
+									<td><textarea class="large-text" id="gcplugin-game-description-__INDEX__" name="gcplugin_games[__INDEX__][description]" rows="2"></textarea></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-play-url-__INDEX__"><?php esc_html_e( 'Play Store URL', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-game-play-url-__INDEX__" name="gcplugin_games[__INDEX__][play_url]" type="url" value="" placeholder="https://play.google.com/store/apps/details?id=..."></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-platforms-__INDEX__"><?php esc_html_e( 'Available platforms', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-game-platforms-__INDEX__" name="gcplugin_games[__INDEX__][platforms]" type="text" value="" placeholder="Android, iOS"></td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="gcplugin-game-privacy-url-__INDEX__"><?php esc_html_e( 'Privacy policy URL (optional)', 'gcplugin' ); ?></label></th>
+									<td><input class="regular-text" id="gcplugin-game-privacy-url-__INDEX__" name="gcplugin_games[__INDEX__][privacy_url]" type="url" value="" placeholder="https://example.com/privacy-policy"></td>
+								</tr>
+							</tbody>
+						</table>
+						<button class="button-link-delete gcplugin-remove-game" type="button"><?php esc_html_e( 'Remove game', 'gcplugin' ); ?></button>
+					</div>
+				</template>
+				<p><button class="button" id="gcplugin-add-game" type="button"><?php esc_html_e( 'Add game', 'gcplugin' ); ?></button></p>
+				<?php submit_button( __( 'Save games', 'gcplugin' ) ); ?>
 			</form>
 		</div>
 		<?php

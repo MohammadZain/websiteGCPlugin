@@ -12,6 +12,7 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
 6. To check for a release from the installed plugins list, use **Plugins → GCPlugin → Check for updates**.
 7. Edit the homepage hero's small heading, main and highlighted heading, description, button text and links, and note in **GC-Plugin → Homepage Text**.
 8. Use **GC-Plugin → Top Bar Buttons** to add or remove header text links, set their destination URLs, and choose each link's text color.
+9. Use **GC-Plugin → Games** to add or remove homepage game cards with square photos, descriptions, Play Store links, platform badges, and optional privacy policy URLs.
 
 ## Publish an update
 
