@@ -13,7 +13,7 @@ GCPlugin is a standalone WordPress plugin. WordPress checks the public GitHub re
 7. Edit the homepage hero's small heading, main and highlighted heading, description, button text and links, and note in **GC-Plugin → Homepage Text**.
 8. Use **GC-Plugin → Top Bar Buttons** to add or remove header text links, set their destination URLs, and choose each link's text color.
 9. Use **GC-Plugin → Games** to add or remove homepage game cards with square photos, descriptions, Play Store links, Android/iOS/Steam platform icons, and optional privacy policy URLs.
-10. Use **GC-Plugin → Pages** to create theme-styled WordPress pages with a title, optional URL slug, HTML-enabled description, optional photos, and a choice to save as a draft or publish immediately. Edit a page's slug in the Pages list or move it to Trash.
+10. Use **GC-Plugin → Pages** to create and edit theme-styled WordPress pages with a title, optional URL slug, HTML-enabled description, optional photos, and draft/publish status. Existing page content, photos, and slug load into the same plugin form; pages can also be moved to Trash.
 
 ## Publish an update
 

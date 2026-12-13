@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.19
+ * Version: 1.0.20
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.19' );
+define( 'GCPLUGIN_VERSION', '1.0.20' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -40,6 +40,7 @@ final class GCPlugin_GitHub_Updater {
 		add_action( 'wp_dashboard_setup', array( $this, 'add_dashboard_widget' ) );
 		add_action( 'admin_post_gcplugin_check_updates', array( $this, 'check_for_updates' ) );
 		add_action( 'admin_post_gcplugin_create_page', array( $this, 'create_page' ) );
+		add_action( 'admin_post_gcplugin_update_page', array( $this, 'update_page' ) );
 		add_action( 'admin_post_gcplugin_update_page_slug', array( $this, 'update_page_slug' ) );
 		add_action( 'admin_post_gcplugin_delete_page', array( $this, 'delete_page' ) );
 		add_action( 'admin_notices', array( $this, 'show_update_notice' ) );
@@ -937,37 +938,78 @@ final class GCPlugin_GitHub_Updater {
 				'order'          => 'DESC',
 			)
 		);
+		$editing_page = null;
+		if ( isset( $_GET['edit_page'] ) ) {
+			$edit_page_id = is_scalar( $_GET['edit_page'] ) ? absint( wp_unslash( $_GET['edit_page'] ) ) : 0;
+			$editing_page = get_post( $edit_page_id );
+			if ( ! $this->is_managed_page( $editing_page ) ) {
+				wp_die( esc_html__( 'This page is not managed by GC-Plugin.', 'gcplugin' ) );
+			}
+		}
+		$page_editor_data = $editing_page
+			? $this->get_page_editor_data( $editing_page )
+			: array(
+				'description' => '',
+				'photo_ids'   => array(),
+			);
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Pages', 'gcplugin' ); ?></h1>
 			<p><?php esc_html_e( 'Create a page that uses your website theme’s normal header, footer, and page design. Add a title, description, and optional photos.', 'gcplugin' ); ?></p>
+			<h2><?php echo $editing_page ? esc_html__( 'Edit page', 'gcplugin' ) : esc_html__( 'Create a page', 'gcplugin' ); ?></h2>
 			<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
-				<input name="action" type="hidden" value="gcplugin_create_page">
-				<?php wp_nonce_field( 'gcplugin_create_page' ); ?>
+				<input name="action" type="hidden" value="<?php echo esc_attr( $editing_page ? 'gcplugin_update_page' : 'gcplugin_create_page' ); ?>">
+				<?php if ( $editing_page ) : ?>
+					<input name="page_id" type="hidden" value="<?php echo esc_attr( $editing_page->ID ); ?>">
+					<?php wp_nonce_field( 'gcplugin_update_page_' . $editing_page->ID ); ?>
+				<?php else : ?>
+					<?php wp_nonce_field( 'gcplugin_create_page' ); ?>
+				<?php endif; ?>
 				<table class="form-table" role="presentation">
 					<tbody>
 						<tr>
 							<th scope="row"><label for="gcplugin-page-title"><?php esc_html_e( 'Page title', 'gcplugin' ); ?></label></th>
-							<td><input class="regular-text" id="gcplugin-page-title" name="page_title" type="text" required></td>
+							<td><input class="regular-text" id="gcplugin-page-title" name="page_title" type="text" value="<?php echo esc_attr( $editing_page ? get_the_title( $editing_page ) : '' ); ?>" required></td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="gcplugin-page-slug"><?php esc_html_e( 'URL slug', 'gcplugin' ); ?></label></th>
 							<td>
-								<input class="regular-text" id="gcplugin-page-slug" name="page_slug" type="text" placeholder="ourstory" autocapitalize="none" spellcheck="false">
+								<input class="regular-text" id="gcplugin-page-slug" name="page_slug" type="text" value="<?php echo esc_attr( $editing_page ? $editing_page->post_name : '' ); ?>" placeholder="ourstory" autocapitalize="none" spellcheck="false">
 								<p class="description"><?php esc_html_e( 'The final part of the page URL. Leave blank to generate it from the page title.', 'gcplugin' ); ?></p>
 							</td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="gcplugin-page-description"><?php esc_html_e( 'Description (HTML allowed)', 'gcplugin' ); ?></label></th>
 							<td>
-								<textarea class="large-text code" id="gcplugin-page-description" name="page_description" rows="8"></textarea>
+								<textarea class="large-text code" id="gcplugin-page-description" name="page_description" rows="8"><?php echo esc_textarea( $page_editor_data['description'] ); ?></textarea>
 								<p class="description"><?php esc_html_e( 'Basic HTML such as headings, links, lists, and bold text is supported. Unsafe HTML is removed when the page is saved.', 'gcplugin' ); ?></p>
 							</td>
 						</tr>
 						<tr>
 							<th scope="row"><?php esc_html_e( 'Photos (optional)', 'gcplugin' ); ?></th>
 							<td>
-								<div id="gcplugin-page-photo-list"></div>
+								<div id="gcplugin-page-photo-list">
+									<?php foreach ( $page_editor_data['photo_ids'] as $photo_id ) : ?>
+										<?php
+										$photo_image = wp_get_attachment_image(
+											$photo_id,
+											'thumbnail',
+											false,
+											array(
+												'style' => 'display:block;width:100px;height:100px;object-fit:cover;border:1px solid #dcdcde;',
+											)
+										);
+										if ( ! $photo_image ) {
+											continue;
+										}
+										?>
+										<div class="gcplugin-page-photo" data-photo-id="<?php echo esc_attr( $photo_id ); ?>" style="display:inline-flex;position:relative;margin:0 12px 12px 0;vertical-align:top;">
+											<?php echo $photo_image; ?>
+											<input name="gcplugin_page_photos[]" type="hidden" value="<?php echo esc_attr( $photo_id ); ?>">
+											<button class="button-link-delete gcplugin-page-remove-photo" type="button" aria-label="<?php esc_attr_e( 'Remove', 'gcplugin' ); ?>" style="position:absolute;right:4px;top:4px;padding:2px 6px;background:#fff;"><?php esc_html_e( 'Remove', 'gcplugin' ); ?></button>
+										</div>
+									<?php endforeach; ?>
+								</div>
 								<button class="button" id="gcplugin-page-select-photos" type="button"><?php esc_html_e( 'Choose photos', 'gcplugin' ); ?></button>
 							</td>
 						</tr>
@@ -975,14 +1017,17 @@ final class GCPlugin_GitHub_Updater {
 							<th scope="row"><label for="gcplugin-page-status"><?php esc_html_e( 'Page status', 'gcplugin' ); ?></label></th>
 							<td>
 								<select id="gcplugin-page-status" name="page_status">
-									<option value="draft"><?php esc_html_e( 'Draft — publish later', 'gcplugin' ); ?></option>
-									<option value="publish"><?php esc_html_e( 'Publish now', 'gcplugin' ); ?></option>
+									<option value="draft" <?php selected( ! $editing_page || 'publish' !== $editing_page->post_status ); ?>><?php esc_html_e( 'Draft — publish later', 'gcplugin' ); ?></option>
+									<option value="publish" <?php selected( $editing_page && 'publish' === $editing_page->post_status ); ?>><?php esc_html_e( 'Publish now', 'gcplugin' ); ?></option>
 								</select>
 							</td>
 						</tr>
 					</tbody>
 				</table>
-				<?php submit_button( __( 'Create page', 'gcplugin' ) ); ?>
+				<?php submit_button( $editing_page ? __( 'Save page', 'gcplugin' ) : __( 'Create page', 'gcplugin' ) ); ?>
+				<?php if ( $editing_page ) : ?>
+					<a class="button" href="<?php echo esc_url( $this->get_pages_admin_url() ); ?>"><?php esc_html_e( 'Cancel', 'gcplugin' ); ?></a>
+				<?php endif; ?>
 			</form>
 
 			<?php if ( $managed_pages ) : ?>
@@ -1013,7 +1058,8 @@ final class GCPlugin_GitHub_Updater {
 									</form>
 								</td>
 								<td><?php echo esc_html( get_post_status_object( $managed_page->post_status )->label ); ?></td>
-								<td><a href="<?php echo esc_url( get_edit_post_link( $managed_page->ID ) ); ?>"><?php esc_html_e( 'Edit', 'gcplugin' ); ?></a>
+								<td><a href="<?php echo esc_url( $this->get_pages_admin_url( $managed_page->ID ) ); ?>"><?php esc_html_e( 'Edit in GC-Plugin', 'gcplugin' ); ?></a>
+									| <a href="<?php echo esc_url( get_edit_post_link( $managed_page->ID ) ); ?>"><?php esc_html_e( 'WordPress editor', 'gcplugin' ); ?></a>
 									<?php if ( 'publish' === $managed_page->post_status ) : ?>
 										| <a href="<?php echo esc_url( get_permalink( $managed_page->ID ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'gcplugin' ); ?></a>
 									<?php endif; ?>
@@ -1057,38 +1103,12 @@ final class GCPlugin_GitHub_Updater {
 			$slug = sanitize_title( $title );
 		}
 
-		$description = isset( $_POST['page_description'] ) && is_string( $_POST['page_description'] )
-			? wp_unslash( $_POST['page_description'] )
-			: '';
+		$description = $this->get_page_description_from_request();
 		$status      = isset( $_POST['page_status'] ) && is_string( $_POST['page_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['page_status'] ) )
 			? 'publish'
 			: 'draft';
-		$content     = '' !== $description ? wp_kses_post( wpautop( $description ) ) : '';
-		$photo_ids = array();
-		if ( isset( $_POST['gcplugin_page_photos'] ) && is_array( $_POST['gcplugin_page_photos'] ) ) {
-			foreach ( wp_unslash( $_POST['gcplugin_page_photos'] ) as $photo_id ) {
-				if ( is_scalar( $photo_id ) ) {
-					$photo_ids[] = absint( $photo_id );
-				}
-			}
-			$photo_ids = array_unique( $photo_ids );
-		}
-		$photo_html  = '';
-
-		foreach ( $photo_ids as $photo_id ) {
-			if ( ! $photo_id || ! wp_attachment_is_image( $photo_id ) ) {
-				continue;
-			}
-
-			$image = wp_get_attachment_image( $photo_id, 'large', false, array( 'loading' => 'lazy' ) );
-			if ( $image ) {
-				$photo_html .= '<figure>' . $image . '</figure>';
-			}
-		}
-
-		if ( '' !== $photo_html ) {
-			$content .= '<div class="gcplugin-page-photos">' . $photo_html . '</div>';
-		}
+		$photo_ids   = $this->get_page_photo_ids_from_request();
+		$content     = $this->build_page_content( $description, $photo_ids );
 
 		$page_id = wp_insert_post(
 			array(
@@ -1114,6 +1134,67 @@ final class GCPlugin_GitHub_Updater {
 		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=gcplugin-pages' ) );
+		exit;
+	}
+
+	public function update_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to edit pages.', 'gcplugin' ) );
+		}
+
+		$page_id = isset( $_POST['page_id'] ) && is_scalar( $_POST['page_id'] )
+			? absint( wp_unslash( $_POST['page_id'] ) )
+			: 0;
+		check_admin_referer( 'gcplugin_update_page_' . $page_id );
+
+		$page = get_post( $page_id );
+		if ( ! $this->is_managed_page( $page ) ) {
+			$this->set_page_notice( __( 'The selected page could not be found.', 'gcplugin' ), 'error' );
+			wp_safe_redirect( $this->get_pages_admin_url() );
+			exit;
+		}
+
+		$title = isset( $_POST['page_title'] ) && is_string( $_POST['page_title'] )
+			? sanitize_text_field( wp_unslash( $_POST['page_title'] ) )
+			: '';
+		$slug  = isset( $_POST['page_slug'] ) && is_string( $_POST['page_slug'] )
+			? sanitize_title( wp_unslash( $_POST['page_slug'] ) )
+			: '';
+		if ( '' === $slug ) {
+			$slug = sanitize_title( $title );
+		}
+
+		if ( '' === $title || '' === $slug ) {
+			$this->set_page_notice( __( 'Enter a page title and a valid URL slug.', 'gcplugin' ), 'error', $page_id );
+			wp_safe_redirect( $this->get_pages_admin_url( $page_id ) );
+			exit;
+		}
+
+		$description = $this->get_page_description_from_request();
+		$photo_ids   = $this->get_page_photo_ids_from_request();
+		$status      = isset( $_POST['page_status'] ) && is_string( $_POST['page_status'] ) && 'publish' === sanitize_key( wp_unslash( $_POST['page_status'] ) )
+			? 'publish'
+			: 'draft';
+		$updated_id  = wp_update_post(
+			array(
+				'ID'           => $page_id,
+				'post_title'   => $title,
+				'post_name'    => $slug,
+				'post_content' => $this->build_page_content( $description, $photo_ids ),
+				'post_status'  => $status,
+			),
+			true
+		);
+
+		if ( is_wp_error( $updated_id ) ) {
+			$this->set_page_notice( $updated_id->get_error_message(), 'error', $page_id );
+		} elseif ( ! $updated_id ) {
+			$this->set_page_notice( __( 'The page could not be updated.', 'gcplugin' ), 'error', $page_id );
+		} else {
+			$this->set_page_notice( __( 'Page updated.', 'gcplugin' ), 'success', $page_id );
+		}
+
+		wp_safe_redirect( $this->get_pages_admin_url( $page_id ) );
 		exit;
 	}
 
@@ -1184,6 +1265,82 @@ final class GCPlugin_GitHub_Updater {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=gcplugin-pages' ) );
 		exit;
+	}
+
+	private function get_pages_admin_url( $edit_page_id = 0 ) {
+		$url = admin_url( 'admin.php?page=gcplugin-pages' );
+		return $edit_page_id ? add_query_arg( 'edit_page', absint( $edit_page_id ), $url ) : $url;
+	}
+
+	private function get_page_editor_data( $page ) {
+		$content   = is_string( $page->post_content ) ? $page->post_content : '';
+		$description = $content;
+		$photo_ids = array();
+
+		if ( preg_match( '/<div class="gcplugin-page-photos">.*?<\/div>/is', $content, $photo_block ) ) {
+			preg_match_all( '/\bwp-image-(\d+)\b/', $photo_block[0], $photo_matches );
+			$photo_ids = $this->normalize_page_photo_ids( isset( $photo_matches[1] ) ? $photo_matches[1] : array() );
+			if ( $photo_ids ) {
+				$description = str_replace( $photo_block[0], '', $content );
+			}
+		}
+
+		return array(
+			'description' => wp_kses_post( trim( $description ) ),
+			'photo_ids'   => $photo_ids,
+		);
+	}
+
+	private function get_page_description_from_request() {
+		return isset( $_POST['page_description'] ) && is_string( $_POST['page_description'] )
+			? wp_kses_post( wp_unslash( $_POST['page_description'] ) )
+			: '';
+	}
+
+	private function get_page_photo_ids_from_request() {
+		$photo_ids = isset( $_POST['gcplugin_page_photos'] ) && is_array( $_POST['gcplugin_page_photos'] )
+			? wp_unslash( $_POST['gcplugin_page_photos'] )
+			: array();
+
+		return $this->normalize_page_photo_ids( $photo_ids );
+	}
+
+	private function normalize_page_photo_ids( $photo_ids ) {
+		if ( ! is_array( $photo_ids ) ) {
+			return array();
+		}
+
+		$normalized = array();
+		foreach ( $photo_ids as $photo_id ) {
+			if ( ! is_scalar( $photo_id ) ) {
+				continue;
+			}
+
+			$photo_id = absint( $photo_id );
+			if ( $photo_id && wp_attachment_is_image( $photo_id ) ) {
+				$normalized[] = $photo_id;
+			}
+		}
+
+		return array_values( array_unique( $normalized ) );
+	}
+
+	private function build_page_content( $description, $photo_ids ) {
+		$content   = '' !== trim( $description ) ? wp_kses_post( wpautop( $description ) ) : '';
+		$photo_html = '';
+
+		foreach ( $this->normalize_page_photo_ids( $photo_ids ) as $photo_id ) {
+			$image = wp_get_attachment_image( $photo_id, 'large', false, array( 'loading' => 'lazy' ) );
+			if ( $image ) {
+				$photo_html .= '<figure>' . $image . '</figure>';
+			}
+		}
+
+		if ( '' !== $photo_html ) {
+			$content .= '<div class="gcplugin-page-photos">' . $photo_html . '</div>';
+		}
+
+		return $content;
 	}
 
 	private function is_managed_page( $page ) {
