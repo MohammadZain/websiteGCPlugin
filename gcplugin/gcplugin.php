@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GCPlugin
  * Description: Game Cure Studio plugin with updates delivered through GitHub Releases.
- * Version: 1.0.23
+ * Version: 1.0.25
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Game Cure Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'GCPLUGIN_VERSION', '1.0.23' );
+define( 'GCPLUGIN_VERSION', '1.0.25' );
 define( 'GCPLUGIN_FILE', __FILE__ );
 define( 'GCPLUGIN_GITHUB_REPOSITORY', 'MohammadZain/websiteGCPlugin' );
 
@@ -308,8 +308,8 @@ final class GCPlugin_GitHub_Updater {
 			'description'         => __( 'We create action-packed mobile worlds made for quick escapes, big moments, and one-more-round kind of fun.', 'gcplugin' ),
 			'primary_button_text' => __( 'Explore our games', 'gcplugin' ),
 			'primary_button_url'  => '#games',
-			'google_play_url'     => 'https://play.google.com/store/apps/dev?id=8291642527152064706&hl=en',
 			'note'                => __( 'Made for mobile. Ready when you are.', 'gcplugin' ),
+			'worldwide_active_players' => 10,
 		);
 	}
 
@@ -329,9 +329,10 @@ final class GCPlugin_GitHub_Updater {
 		$hero['primary_button_url'] = isset( $input['primary_button_url'] )
 			? esc_url_raw( $input['primary_button_url'] )
 			: $defaults['primary_button_url'];
-		$hero['google_play_url'] = isset( $input['google_play_url'] )
-			? esc_url_raw( $input['google_play_url'], array( 'https' ) )
-			: $defaults['google_play_url'];
+		$worldwide_active_players = isset( $input['worldwide_active_players'] ) && is_scalar( $input['worldwide_active_players'] )
+			? absint( $input['worldwide_active_players'] )
+			: $defaults['worldwide_active_players'];
+		$hero['worldwide_active_players'] = max( 10, $worldwide_active_players );
 
 		return $hero;
 	}
@@ -761,12 +762,15 @@ final class GCPlugin_GitHub_Updater {
 							<td><input class="regular-text" id="gcplugin-hero-primary-button-url" name="gcplugin_homepage_hero[primary_button_url]" type="text" value="<?php echo esc_attr( $hero['primary_button_url'] ); ?>" placeholder="#games"></td>
 						</tr>
 						<tr>
-							<th scope="row"><label for="gcplugin-hero-google-play-url"><?php esc_html_e( 'Google Play badge link', 'gcplugin' ); ?></label></th>
-							<td><input class="regular-text" id="gcplugin-hero-google-play-url" name="gcplugin_homepage_hero[google_play_url]" type="url" value="<?php echo esc_attr( $hero['google_play_url'] ); ?>"></td>
-						</tr>
-						<tr>
 							<th scope="row"><label for="gcplugin-hero-note"><?php esc_html_e( 'Note under the buttons', 'gcplugin' ); ?></label></th>
 							<td><input class="regular-text" id="gcplugin-hero-note" name="gcplugin_homepage_hero[note]" type="text" value="<?php echo esc_attr( $hero['note'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="gcplugin-hero-worldwide-active-players"><?php esc_html_e( 'Active players worldwide', 'gcplugin' ); ?></label></th>
+							<td>
+								<input id="gcplugin-hero-worldwide-active-players" name="gcplugin_homepage_hero[worldwide_active_players]" type="number" min="10" step="1" value="<?php echo esc_attr( max( 10, absint( $hero['worldwide_active_players'] ) ) ); ?>">
+								<p class="description"><?php esc_html_e( 'Set the number shown on the homepage. This is a manually maintained display value, not live player tracking. The counter animates from 10 to this number.', 'gcplugin' ); ?></p>
+							</td>
 						</tr>
 					</tbody>
 				</table>
